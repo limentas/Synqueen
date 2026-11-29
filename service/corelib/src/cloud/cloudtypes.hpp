@@ -27,10 +27,8 @@ public:
 typedef std::shared_ptr<CloudDestinationConfig> CloudDestinationConfigPtr;
 
 struct FileDetails {
-  int index;
   std::string fileName;
   std::size_t fileSize;
-  std::chrono::time_point<std::chrono::system_clock> lastModifiedTime;
 };
 
 typedef std::map<std::string, FileDetails> FileDetailsByFileName;

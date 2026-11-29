@@ -48,7 +48,8 @@ public:
   initFolder(const CloudDestinationConfig &config) override;
 
   virtual corral::Task<FileDetailsByFileName>
-  listPatchFiles(const CloudDestinationConfig &config) override;
+  listFiles(const CloudDestinationConfig &config,
+            std::list<std::string> extensions) override;
 
   virtual corral::Task<void>
   uploadFiles(const CloudDestinationConfig &config,
@@ -58,6 +59,10 @@ public:
   downloadFiles(const CloudDestinationConfig &config,
                 const std::list<std::string> &files,
                 const std::filesystem::path &destination) override;
+
+private:
+  const RcloneFolderConfig &
+  getRcloneFolderConfig(const CloudDestinationConfig &config);
 
 private:
   RcloneRpc rcloneRpc;

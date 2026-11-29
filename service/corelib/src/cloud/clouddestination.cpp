@@ -26,7 +26,8 @@ CloudDestination::~CloudDestination() {
 void CloudDestination::synchronize() {
   nursery.start([this]() -> corral::Task<void> {
     try {
-      const auto cloudPatches = co_await cloudGate.listPatchFiles(*config);
+      const auto cloudPatches =
+          co_await cloudGate.listFiles(*config, {".patch"});
       const auto &patchesToApply = patchStorage.listPatchesToApply();
       const auto &appliedPatches = patchStorage.listAppliedPatches();
       const auto &outgoingPatches = patchStorage.listOutgoingPatches();

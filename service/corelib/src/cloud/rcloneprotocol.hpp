@@ -3,6 +3,9 @@
 #include "cloud/rclonecloudgate.hpp"
 #include "utils/jsontypes.hpp"
 
+#include <filesystem>
+#include <string>
+
 namespace synqueen::cloud {
 
 class RcloneProtocol {
@@ -16,6 +19,20 @@ public:
 
   static void createInitRemoteCommand(const RcloneFolderConfig &config,
                                       json::Document &document);
+
+  static void createCheckFolderExistsCommand(const RcloneFolderConfig &config,
+                                             json::Document &document);
+
+  static void createMakeFolderCommand(const RcloneFolderConfig &config,
+                                      json::Document &document);
+
+  static void createListFilesCommand(const RcloneFolderConfig &config,
+                                     json::Document &document);
+
+  static void
+  createUploadFileCommand(const RcloneFolderConfig &config,
+                          const std::filesystem::path &localFilePath,
+                          json::Document &document);
 
   static void createGDriveRemoteCommand(const RcloneFolderConfig &config,
                                         json::Document &document);

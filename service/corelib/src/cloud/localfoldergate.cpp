@@ -47,18 +47,23 @@ LocalFolderGate::initFolder(const CloudDestinationConfig &config) {
 }
 
 corral::Task<FileDetailsByFileName>
-LocalFolderGate::listPatchFiles(const CloudDestinationConfig &config) {
+LocalFolderGate::listFiles(const CloudDestinationConfig &config,
+                           std::list<std::string> extensions) {
   SPDLOG_INFO("Listing patch files in local folder: {}",
               config.cloudPath.string());
   try {
     FileDetailsByFileName fileList;
     for (const auto &entry : fs::directory_iterator(config.cloudPath)) {
       if (entry.is_regular_file()) {
-        FileDetails fileDetails;
-        fileDetails.fileName = entry.path().filename().string();
-        fileDetails.fileSize = entry.file_size();
-        fileDetails.lastModifiedTime = chrono::clock_cast<chrono::system_clock>(
-            fs::last_write_time(entry.path()));
+        if (!extensions.empty() &&
+            std::find_if(extensions.begin(), extensions.end(),
+                         [&entry](const std::string &e) {
+                           return entry.path().string().ends_with(e);
+                         }) == extensions.end()) {
+          continue;
+        }
+        FileDetails fileDetails{.fileName = entry.path().filename().string(),
+                                .fileSize = entry.file_size()};
         fileList.insert_or_assign(fileDetails.fileName, fileDetails);
       }
     }

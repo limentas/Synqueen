@@ -59,7 +59,7 @@ RcloneRpc::RcloneRpc(uv_loop_t &loop)
 RcloneRpc::~RcloneRpc() {
   // IMPORTANT: librclone docs explicitly state that we must not unload the
   // library. But let's try.
-  //// uv_dlclose(&rcloneLib);
+  uv_dlclose(&rcloneLib);
 }
 
 corral::Task<void> RcloneRpc::shutdown() {
@@ -172,6 +172,7 @@ corral::Task<void> RcloneRpc::tryInitRclone() {
   co_return;
 }
 
+// TODO: simplify this method, reduce code duplication
 void RcloneRpc::runCommandsThread(std::stop_token stoken) {
   while (!stoken.stop_requested()) {
     CommandStruct *command;
@@ -241,14 +242,15 @@ long long RcloneRpc::doCall(const char *method, JsonDocumentDefaultPtr input) {
   json::Writer<json::StringBuffer> writer(buffer);
   input->Accept(writer);
   auto inputStr = buffer.GetString();
-  SPDLOG_DEBUG("rcloneRPC input for method {}: {}", method, inputStr);
+  SPDLOG_DEBUG("rcloneRPC input for method `{}`: {}", method, inputStr);
   auto res = rcloneRPC(method, inputStr);
-  SPDLOG_DEBUG("rcloneRPC result for method {}: status={}", method, res.Status);
+  SPDLOG_DEBUG("rcloneRPC result for method `{}`: status={}", method,
+               res.Status);
   if (!isStatusOk(res.Status)) {
-    SPDLOG_ERROR("rcloneRPC call for method {} failed with status {}", method,
+    SPDLOG_ERROR("rcloneRPC call for method `{}` failed with status {}", method,
                  res.Status);
-    throw SqException("rcloneRPC call for method " + std::string(method) +
-                      " failed with status " + std::to_string(res.Status));
+    throw SqException("rcloneRPC call for method `" + std::string(method) +
+                      "` failed with status " + std::to_string(res.Status));
   }
 
   json::Document document;
@@ -280,6 +282,7 @@ RcloneRpc::checkCommandStatus(long long jobId) {
 
   json::Document document;
   document.Parse(res.Output);
+  SQ_DEFER(rcloneFreeString(res.Output));
 
   if (document.HasParseError()) {
     throw SqException("Failed to parse rclone RPC output: " +
@@ -302,10 +305,16 @@ RcloneRpc::checkCommandStatus(long long jobId) {
         json::GenericValue<json::UTF8<>, json::CrtAllocator>>();
     json::CrtAllocator crt;
     result.output->CopyFrom(document["output"], crt);
-    result.error = document.HasMember("error")
-                       ? std::string(document["error"].GetString(),
-                                     document["error"].GetStringLength())
-                       : "";
+    auto success = false;
+    if (document.HasMember("success")) {
+      success = document["success"].IsBool() && document["success"].GetBool();
+    }
+    if (!success) {
+      result.error = document.HasMember("error")
+                         ? std::string(document["error"].GetString(),
+                                       document["error"].GetStringLength())
+                         : "";
+    }
 
     if (document.HasMember("duration")) {
       auto duration = document["duration"].GetDouble();
@@ -313,8 +322,6 @@ RcloneRpc::checkCommandStatus(long long jobId) {
     }
 
     SPDLOG_DEBUG("Rclone command finished with output: {}", res.Output);
-
-    rcloneFreeString(res.Output);
 
     return result;
   }

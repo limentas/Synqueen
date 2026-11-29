@@ -115,7 +115,7 @@ void StandardPaths::initializeInTempPrivate(const std::string &appName) {
   auto basePath = fs::temp_directory_path() / appName;
   configPath = basePath / "config";
   dataPath = basePath / "data";
-  this->tempPath = basePath / "temp";
+  tempPath = basePath / "temp";
 
   makeSureFoldersExist();
 }

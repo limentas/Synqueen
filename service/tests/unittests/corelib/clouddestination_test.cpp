@@ -33,8 +33,9 @@ public:
               (const CloudDestinationConfig &), (override));
   MOCK_METHOD(corral::Task<void>, initFolder, (const CloudDestinationConfig &),
               (override));
-  MOCK_METHOD(corral::Task<FileDetailsByFileName>, listPatchFiles,
-              (const CloudDestinationConfig &), (override));
+  MOCK_METHOD(corral::Task<FileDetailsByFileName>, listFiles,
+              (const CloudDestinationConfig &, std::list<std::string>),
+              (override));
   MOCK_METHOD(corral::Task<void>, uploadFiles,
               (const CloudDestinationConfig &,
                const std::list<std::filesystem::path> &),
@@ -117,7 +118,7 @@ TEST_F(CloudDestinationTest, Synchronize) {
                           mockPatchStorage, n);
 
       TestNotifiableWaiter waiter(*loop);
-      EXPECT_CALL(mockGate, listPatchFiles(_))
+      EXPECT_CALL(mockGate, listFiles(_, _))
           .Times(1)
           .WillOnce([]() -> corral::Task<FileDetailsByFileName> {
             return corral::just(FileDetailsByFileName{

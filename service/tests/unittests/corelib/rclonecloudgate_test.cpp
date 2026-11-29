@@ -4,11 +4,12 @@
 #include "testutils.hpp"
 #include "utils/continuationscheduler.hpp"
 #include "utils/corraleventlooptraits.hpp"
+#include "utils/scopeguard.hpp"
 #include "utils/standardpaths.hpp"
 
+#include <fstream>
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
-#include <rapidjson/error/en.h>
 
 using namespace testing;
 using namespace std;
@@ -45,8 +46,226 @@ TEST_F(RcloneCloudGateTest, InitLocalFolderDestination) {
     RcloneCloudGate rcloneCloudGate(*loop);
     RcloneFolderConfig config("id", StandardPaths::getTempPath());
     config.remoteType = RcloneFolderConfig::RemoteType::Local;
-    config.useEncryption = true;
     co_await rcloneCloudGate.initDestination(config);
+    co_await rcloneCloudGate.shutdown();
+    co_return;
+  });
+}
+
+TEST_F(RcloneCloudGateTest, DoesFolderExist) {
+  auto l = new uv_loop_t();
+  auto result = uv_loop_init(l);
+  EXPECT_EQ(result, 0);
+  auto loop = LoopPtr(l, deleteLoop);
+  // local remote root is set to working path and there is no way to do
+  // something in an upper folder
+  uv_chdir((StandardPaths::getTempPath()).string().c_str());
+  // Just to not hold the temp dir from removing
+  SQ_DEFER(uv_chdir("/"));
+  corral::run(*loop, [&loop]() -> corral::Task<void> {
+    ContinuationScheduler::initialize(*loop);
+    RcloneCloudGate rcloneCloudGate(*loop);
+    RcloneFolderConfig config("id", StandardPaths::getTempPath());
+    config.remoteType = RcloneFolderConfig::RemoteType::Local;
+    config.cloudPath = fs::path("synqueen") / "id";
+    co_await rcloneCloudGate.initDestination(config);
+
+    // Initially, the folder should not exist
+    auto exists = co_await rcloneCloudGate.doesFolderExist(config);
+    EXPECT_FALSE(exists);
+
+    // Now create the folder
+    fs::create_directories(StandardPaths::getTempPath() / config.cloudPath);
+    exists = co_await rcloneCloudGate.doesFolderExist(config);
+    EXPECT_TRUE(exists);
+
+    // Try an non-existent subfolder
+    config.cloudPath = fs::path("synqueen") / "id" / "nonexistent";
+    exists = co_await rcloneCloudGate.doesFolderExist(config);
+    EXPECT_FALSE(exists);
+
+    // Try a subfolder of non-existent path
+    config.cloudPath = fs::path("nonexistent") / "nonexistent" / "subfolder";
+    exists = co_await rcloneCloudGate.doesFolderExist(config);
+    EXPECT_FALSE(exists);
+
+    co_await rcloneCloudGate.shutdown();
+    co_return;
+  });
+}
+
+TEST_F(RcloneCloudGateTest, InitFolder) {
+  auto l = new uv_loop_t();
+  auto result = uv_loop_init(l);
+  EXPECT_EQ(result, 0);
+  auto loop = LoopPtr(l, deleteLoop);
+  // local remote root is set to working path and there is no way to do
+  // something in an upper folder
+  uv_chdir((StandardPaths::getTempPath()).string().c_str());
+  // Just to not hold the temp dir from removing
+  SQ_DEFER(uv_chdir("/"));
+  corral::run(*loop, [&loop]() -> corral::Task<void> {
+    ContinuationScheduler::initialize(*loop);
+    RcloneCloudGate rcloneCloudGate(*loop);
+    RcloneFolderConfig config("id", StandardPaths::getTempPath());
+    config.remoteType = RcloneFolderConfig::RemoteType::Local;
+    config.cloudPath = fs::path("synqueen") / "id";
+    co_await rcloneCloudGate.initDestination(config);
+
+    auto exists = co_await rcloneCloudGate.doesFolderExist(config);
+    EXPECT_FALSE(exists);
+
+    co_await rcloneCloudGate.initFolder(config);
+    exists = co_await rcloneCloudGate.doesFolderExist(config);
+    EXPECT_TRUE(exists);
+
+    co_await rcloneCloudGate.shutdown();
+    co_return;
+  });
+}
+
+TEST_F(RcloneCloudGateTest, ListFiles) {
+  auto l = new uv_loop_t();
+  auto result = uv_loop_init(l);
+  EXPECT_EQ(result, 0);
+  auto loop = LoopPtr(l, deleteLoop);
+  // local remote root is set to working path and there is no way to do
+  // something in an upper folder
+  uv_chdir((StandardPaths::getTempPath()).string().c_str());
+  // Just to not hold the temp dir from removing
+  SQ_DEFER(uv_chdir("/"));
+  corral::run(*loop, [&loop]() -> corral::Task<void> {
+    ContinuationScheduler::initialize(*loop);
+    RcloneCloudGate rcloneCloudGate(*loop);
+    RcloneFolderConfig config("id", StandardPaths::getTempPath());
+    config.remoteType = RcloneFolderConfig::RemoteType::Local;
+    config.cloudPath = fs::path("synqueen") / "id";
+    co_await rcloneCloudGate.initDestination(config);
+
+    auto exists = co_await rcloneCloudGate.doesFolderExist(config);
+    EXPECT_FALSE(exists);
+
+    co_await rcloneCloudGate.initFolder(config);
+    exists = co_await rcloneCloudGate.doesFolderExist(config);
+    EXPECT_TRUE(exists);
+
+    auto files = co_await rcloneCloudGate.listFiles(config, {".patch"});
+    EXPECT_TRUE(files.empty());
+
+    // Create test files in the cloud folder
+    auto testFilePath1 =
+        StandardPaths::getTempPath() / config.cloudPath / "test.patch";
+    std::ofstream(testFilePath1) << "test content";
+
+    auto testFilePath2 =
+        StandardPaths::getTempPath() / config.cloudPath / "another_test2.patch";
+    std::ofstream(testFilePath2) << "some another test content";
+
+    // Non matching file extension
+    std::ofstream(StandardPaths::getTempPath() / config.cloudPath /
+                  "test.patch.temp")
+        << "test content";
+
+    files = co_await rcloneCloudGate.listFiles(config, {".patch"});
+    EXPECT_THAT(files, SizeIs(2));
+    EXPECT_THAT(files, Contains(Key("test.patch")));
+    EXPECT_THAT(files, Contains(Key("another_test2.patch")));
+    EXPECT_EQ(files["test.patch"].fileName, "test.patch");
+    EXPECT_EQ(files["test.patch"].fileSize,
+              std::filesystem::file_size(testFilePath1));
+    EXPECT_EQ(files["another_test2.patch"].fileName, "another_test2.patch");
+    EXPECT_EQ(files["another_test2.patch"].fileSize,
+              std::filesystem::file_size(testFilePath2));
+
+    // Non existent remote
+    RcloneFolderConfig nonExistentRemoteConfig("nonexistent",
+                                               StandardPaths::getTempPath());
+    nonExistentRemoteConfig.remoteType = RcloneFolderConfig::RemoteType::Local;
+    nonExistentRemoteConfig.cloudPath = fs::path("synqueen") / "nonexistent";
+    EXPECT_THROW(
+        {
+          auto nonExistentExists =
+              co_await rcloneCloudGate.doesFolderExist(nonExistentRemoteConfig);
+          (void)nonExistentExists;
+        },
+        SqException);
+
+    co_await rcloneCloudGate.shutdown();
+    co_return;
+  });
+}
+
+TEST_F(RcloneCloudGateTest, UploadFiles) {
+  auto l = new uv_loop_t();
+  auto result = uv_loop_init(l);
+  EXPECT_EQ(result, 0);
+  auto loop = LoopPtr(l, deleteLoop);
+  // local remote root is set to working path and there is no way to do
+  // something in an upper folder
+  uv_chdir((StandardPaths::getTempPath()).string().c_str());
+  // Just to not hold the temp dir from removing
+  SQ_DEFER(uv_chdir("/"));
+  corral::run(*loop, [&loop]() -> corral::Task<void> {
+    ContinuationScheduler::initialize(*loop);
+    RcloneCloudGate rcloneCloudGate(*loop);
+    RcloneFolderConfig config("id", StandardPaths::getTempPath());
+    config.remoteType = RcloneFolderConfig::RemoteType::Local;
+    config.cloudPath = fs::path("synqueen") / "id";
+    co_await rcloneCloudGate.initDestination(config);
+
+    auto exists = co_await rcloneCloudGate.doesFolderExist(config);
+    EXPECT_FALSE(exists);
+
+    co_await rcloneCloudGate.initFolder(config);
+    exists = co_await rcloneCloudGate.doesFolderExist(config);
+    EXPECT_TRUE(exists);
+
+    auto files = co_await rcloneCloudGate.listFiles(config, {".patch"});
+    EXPECT_TRUE(files.empty());
+
+    // Create test files in the temp folder
+    auto testFilePath1 = StandardPaths::getTempPath() / "test.patch";
+    std::ofstream(testFilePath1) << "test content";
+
+    auto testFilePath2 = StandardPaths::getTempPath() / "another_test2.patch";
+    std::ofstream(testFilePath2) << "some another test content";
+
+    co_await rcloneCloudGate.uploadFiles(config,
+                                         {testFilePath1, testFilePath2});
+    auto uploadedFiles = co_await rcloneCloudGate.listFiles(config, {".patch"});
+    EXPECT_THAT(uploadedFiles, SizeIs(2));
+    EXPECT_THAT(uploadedFiles, Contains(Key("test.patch")));
+    EXPECT_THAT(uploadedFiles, Contains(Key("another_test2.patch")));
+    EXPECT_EQ(uploadedFiles["test.patch"].fileName, "test.patch");
+    EXPECT_EQ(uploadedFiles["test.patch"].fileSize,
+              std::filesystem::file_size(testFilePath1));
+    EXPECT_EQ(uploadedFiles["another_test2.patch"].fileName,
+              "another_test2.patch");
+    EXPECT_EQ(uploadedFiles["another_test2.patch"].fileSize,
+              std::filesystem::file_size(testFilePath2));
+
+    // Try upload non existent file
+    auto nonExistentFilePath =
+        StandardPaths::getTempPath() / "non_existent.patch";
+    EXPECT_THROW(
+        {
+          co_await rcloneCloudGate.uploadFiles(config, {nonExistentFilePath});
+        },
+        SqException);
+
+    // Try upload to non existent remote
+    RcloneFolderConfig nonExistentRemoteConfig("non_existent_id",
+                                               StandardPaths::getTempPath());
+    nonExistentRemoteConfig.remoteType = RcloneFolderConfig::RemoteType::Local;
+    nonExistentRemoteConfig.cloudPath =
+        fs::path("synqueen") / "non_existent_id";
+    EXPECT_THROW(
+        {
+          co_await rcloneCloudGate.uploadFiles(nonExistentRemoteConfig,
+                                               {testFilePath1});
+        },
+        SqException);
+
     co_await rcloneCloudGate.shutdown();
     co_return;
   });

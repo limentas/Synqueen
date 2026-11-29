@@ -7,12 +7,8 @@ corral::Task<void> RcloneCloudGate::shutdown() { return rcloneRpc.shutdown(); }
 
 corral::Task<void>
 RcloneCloudGate::initDestination(const CloudDestinationConfig &config) {
-  if (config.gateType() != CloudGateType::Rclone) {
-    throw SqException("Invalid gate type for RcloneCloudGate");
-  }
   json::Document d;
-  RcloneProtocol::createInitRemoteCommand(
-      static_cast<const RcloneFolderConfig &>(config), d);
+  RcloneProtocol::createInitRemoteCommand(getRcloneFolderConfig(config), d);
 
   auto result = co_await rcloneRpc.runCommand("config/create", std::move(d));
   if (!result.error.empty()) {
@@ -24,36 +20,43 @@ RcloneCloudGate::initDestination(const CloudDestinationConfig &config) {
 corral::Task<bool>
 RcloneCloudGate::doesFolderExist(const CloudDestinationConfig &config) {
   json::Document d;
-  d.AddMember("fs",
-              json::Value().SetString(config.id.c_str(), config.id.size(),
-                                      d.GetAllocator()),
-              d.GetAllocator());
-  d.AddMember("remote",
-              json::Value().SetString(config.cloudPath.string().c_str(),
-                                      config.cloudPath.string().size(),
-                                      d.GetAllocator()),
-              d.GetAllocator());
+  RcloneProtocol::createCheckFolderExistsCommand(getRcloneFolderConfig(config),
+                                                 d);
   auto result = co_await rcloneRpc.runCommand("operations/stat", std::move(d));
   if (!result.error.empty()) {
     throw SqException("Failed to check if folder exists: " + result.error);
   }
 
-  // TODO: Parse the result to determine if the folder actually exists
+  if (!result.output->HasMember("item")) {
+    throw SqException("Could not find 'item' in rclone RPC output");
+  }
+
+  const auto &item = result.output->GetObj()["item"];
+  if (item.IsNull()) {
+    co_return false;
+  }
+  if (!item.IsObject()) {
+    throw SqException("Expected 'item' to be an object in rclone RPC output");
+  }
+
+  if (!item.GetObj().HasMember("IsDir")) {
+    throw SqException(
+        "Expected 'IsDir' field in 'item' object of rclone RPC output");
+  }
+  if (!item.GetObj()["IsDir"].IsBool()) {
+    throw SqException("'IsDir' field in 'item' object is not a boolean");
+  }
+  if (!item.GetObj()["IsDir"].GetBool()) {
+    co_return false;
+  }
+
   co_return true;
 }
 
 corral::Task<void>
 RcloneCloudGate::initFolder(const CloudDestinationConfig &config) {
   json::Document d;
-  d.AddMember("fs",
-              json::Value().SetString(config.id.c_str(), config.id.size(),
-                                      d.GetAllocator()),
-              d.GetAllocator());
-  d.AddMember("remote",
-              json::Value().SetString(config.cloudPath.string().c_str(),
-                                      config.cloudPath.string().size(),
-                                      d.GetAllocator()),
-              d.GetAllocator());
+  RcloneProtocol::createMakeFolderCommand(getRcloneFolderConfig(config), d);
   auto result = co_await rcloneRpc.runCommand("operations/mkdir", std::move(d));
   if (!result.error.empty()) {
     throw SqException("Failed to create folder: " + result.error);
@@ -62,14 +65,63 @@ RcloneCloudGate::initFolder(const CloudDestinationConfig &config) {
 }
 
 corral::Task<FileDetailsByFileName>
-RcloneCloudGate::listPatchFiles(const CloudDestinationConfig &config) {
-  return corral::Task<FileDetailsByFileName>();
+RcloneCloudGate::listFiles(const CloudDestinationConfig &config,
+                           std::list<std::string> extensions) {
+  json::Document d;
+  RcloneProtocol::createListFilesCommand(getRcloneFolderConfig(config), d);
+  auto result = co_await rcloneRpc.runCommand("operations/list", std::move(d));
+  if (!result.error.empty()) {
+    throw SqException("Failed to list files: " + result.error);
+  }
+
+  if (!result.output->HasMember("list")) {
+    throw SqException("Could not find 'list' in rclone RPC output");
+  }
+  const auto &list = result.output->GetObj()["list"];
+  if (!list.IsArray()) {
+    throw SqException("'list' is not an array in rclone RPC output");
+  }
+  FileDetailsByFileName fileDetails;
+  for (auto &item : list.GetArray()) {
+    if (!item.IsObject()) {
+      continue;
+    }
+    const auto &obj = item.GetObj();
+    if (!obj.HasMember("Name") || !obj["Name"].IsString()) {
+      continue;
+    }
+    std::string name = obj["Name"].GetString();
+    if (!extensions.empty()) {
+      if (std::find_if(extensions.begin(), extensions.end(),
+                       [&name](const std::string &ext) {
+                         return name.ends_with(ext);
+                       }) == extensions.end()) {
+        continue;
+      }
+    }
+    fileDetails[name] =
+        FileDetails{.fileName = name,
+                    .fileSize = obj.HasMember("Size") && obj["Size"].IsUint64()
+                                    ? obj["Size"].GetUint64()
+                                    : 0};
+  }
+  co_return fileDetails;
 }
 
 corral::Task<void>
 RcloneCloudGate::uploadFiles(const CloudDestinationConfig &config,
                              const std::list<std::filesystem::path> &files) {
-  return corral::Task<void>();
+  for (const auto &file : files) {
+    json::Document d;
+    RcloneProtocol::createUploadFileCommand(getRcloneFolderConfig(config), file,
+                                            d);
+    auto result =
+        co_await rcloneRpc.runCommand("operations/copyfile", std::move(d));
+    if (!result.error.empty()) {
+      throw SqException("Failed to upload file: " + result.error);
+    }
+  }
+  co_return;
 }
 
 corral::Task<std::list<std::filesystem::path>>
@@ -77,6 +129,14 @@ RcloneCloudGate::downloadFiles(const CloudDestinationConfig &config,
                                const std::list<std::string> &files,
                                const std::filesystem::path &destination) {
   return corral::Task<std::list<std::filesystem::path>>();
+}
+
+const RcloneFolderConfig &
+RcloneCloudGate::getRcloneFolderConfig(const CloudDestinationConfig &config) {
+  if (config.gateType() != CloudGateType::Rclone) {
+    throw SqException("Invalid gate type for RcloneCloudGate");
+  }
+  return static_cast<const RcloneFolderConfig &>(config);
 }
 
 } // namespace synqueen::cloud

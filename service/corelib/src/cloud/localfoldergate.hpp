@@ -35,7 +35,8 @@ public:
   initFolder(const CloudDestinationConfig &config) override;
 
   virtual corral::Task<FileDetailsByFileName>
-  listPatchFiles(const CloudDestinationConfig &config) override;
+  listFiles(const CloudDestinationConfig &config,
+            std::list<std::string> extensions) override;
 
   virtual corral::Task<void>
   uploadFiles(const CloudDestinationConfig &config,

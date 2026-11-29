@@ -15,17 +15,22 @@ public:
 
   virtual corral::Task<void> shutdown() = 0;
 
+  // Does authentication for the cloud destination
   virtual corral::Task<void>
   initDestination(const CloudDestinationConfig &config) = 0;
 
+  // Checks if a subfolder exists in the cloud destination
   virtual corral::Task<bool>
   doesFolderExist(const CloudDestinationConfig &config) = 0;
 
+  // Creates the subfolder and all necessary files inside
   virtual corral::Task<void>
   initFolder(const CloudDestinationConfig &config) = 0;
 
+  // Lists all files in the cloud destination subfolder
   virtual corral::Task<FileDetailsByFileName>
-  listPatchFiles(const CloudDestinationConfig &config) = 0;
+  listFiles(const CloudDestinationConfig &config,
+            std::list<std::string> extensions) = 0;
 
   virtual corral::Task<void>
   uploadFiles(const CloudDestinationConfig &config,
