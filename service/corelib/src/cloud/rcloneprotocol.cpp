@@ -42,6 +42,8 @@ void RcloneProtocol::createInitRemoteCommand(const RcloneFolderConfig &config,
     createGDriveRemoteCommand(config, document);
   } else if (config.remoteType == RcloneFolderConfig::RemoteType::Local) {
     createLocalRemoteCommand(config, document);
+  } else {
+    throw SqException("Unsupported remote type");
   }
 }
 
@@ -107,12 +109,12 @@ void RcloneProtocol::createUploadFileCommand(const RcloneFolderConfig &config,
   // This is controversial to the docs which state that we have to use "/" for
   // local paths. But it is taken from sources and experiments.
   // The documented way doesn't work.
-  auto localPath = localFilePath.parent_path().string();
+  auto localPath = localFilePath.parent_path().generic_string();
   root.AddMember("srcFs",
                  json::Value().SetString(localPath.c_str(), localPath.size(),
                                          document.GetAllocator()),
                  document.GetAllocator());
-  auto localFileName = localFilePath.filename().string();
+  auto localFileName = localFilePath.filename().generic_string();
   root.AddMember("srcRemote",
                  json::Value().SetString(localFileName.c_str(),
                                          localFileName.size(),
@@ -128,6 +130,36 @@ void RcloneProtocol::createUploadFileCommand(const RcloneFolderConfig &config,
       (config.cloudPath / localFilePath.filename()).generic_string();
   root.AddMember("dstRemote",
                  json::Value().SetString(remotePath.c_str(), remotePath.size(),
+                                         document.GetAllocator()),
+                 document.GetAllocator());
+}
+
+void RcloneProtocol::createDownloadFileCommand(
+    const RcloneFolderConfig &config, const std::string &file,
+    const std::filesystem::path &destination, json::Document &document) {
+  auto &root = document.SetObject();
+
+  auto srcFs = config.id + ":";
+  root.AddMember("srcFs",
+                 json::Value().SetString(srcFs.c_str(), srcFs.size(),
+                                         document.GetAllocator()),
+                 document.GetAllocator());
+  auto srcFile = (config.cloudPath / file).generic_string();
+  root.AddMember("srcRemote",
+                 json::Value().SetString(srcFile.c_str(), srcFile.size(),
+                                         document.GetAllocator()),
+                 document.GetAllocator());
+
+  // This is controversial to the docs which state that we have to use "/" for
+  // local paths. But it is taken from sources and experiments.
+  // The documented way doesn't work.
+  auto destPath = destination.generic_string();
+  root.AddMember("dstFs",
+                 json::Value().SetString(destPath.c_str(), destPath.size(),
+                                         document.GetAllocator()),
+                 document.GetAllocator());
+  root.AddMember("dstRemote",
+                 json::Value().SetString(file.c_str(), file.size(),
                                          document.GetAllocator()),
                  document.GetAllocator());
 }

@@ -128,7 +128,19 @@ corral::Task<std::list<std::filesystem::path>>
 RcloneCloudGate::downloadFiles(const CloudDestinationConfig &config,
                                const std::list<std::string> &files,
                                const std::filesystem::path &destination) {
-  return corral::Task<std::list<std::filesystem::path>>();
+  std::list<std::filesystem::path> result;
+  for (const auto &file : files) {
+    json::Document d;
+    RcloneProtocol::createDownloadFileCommand(getRcloneFolderConfig(config),
+                                              file, destination, d);
+    auto res =
+        co_await rcloneRpc.runCommand("operations/copyfile", std::move(d));
+    if (!res.error.empty()) {
+      throw SqException("Failed to download file: " + res.error);
+    }
+    result.push_back(destination / file);
+  }
+  co_return result;
 }
 
 const RcloneFolderConfig &

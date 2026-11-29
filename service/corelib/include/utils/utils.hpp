@@ -4,8 +4,6 @@
 #include "platform.hpp"
 #include "utils/uvheader.hpp"
 
-#include <cstdlib>
-#include <filesystem>
 #include <list>
 #include <string>
 #include <string_view>

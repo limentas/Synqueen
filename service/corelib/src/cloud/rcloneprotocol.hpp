@@ -34,13 +34,17 @@ public:
                           const std::filesystem::path &localFilePath,
                           json::Document &document);
 
+  static void createDownloadFileCommand(
+      const RcloneFolderConfig &config, const std::string &file,
+      const std::filesystem::path &destination, json::Document &document);
+
+private:
+  RcloneProtocol() = default;
+
   static void createGDriveRemoteCommand(const RcloneFolderConfig &config,
                                         json::Document &document);
   static void createLocalRemoteCommand(const RcloneFolderConfig &config,
                                        json::Document &document);
-
-private:
-  RcloneProtocol() = default;
 };
 
 } // namespace synqueen::cloud
