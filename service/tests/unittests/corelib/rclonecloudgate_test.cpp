@@ -167,7 +167,7 @@ TEST_F(RcloneCloudGateTest, ListFiles) {
     EXPECT_EQ(files["another_test2.patch"].fileSize,
               std::filesystem::file_size(testFilePath2));
 
-    // Non existent remote
+    // Non-existent remote
     RcloneFolderConfig nonExistentRemoteConfig("nonexistent",
                                                StandardPaths::getTempPath());
     nonExistentRemoteConfig.remoteType = RcloneFolderConfig::RemoteType::Local;
@@ -234,7 +234,7 @@ TEST_F(RcloneCloudGateTest, UploadFiles) {
     EXPECT_EQ(readAll(remotePath / "another_test2.patch"),
               readAll(testFilePath2));
 
-    // Try upload non existent file
+    // Try upload non-existent file
     auto nonExistentFilePath =
         StandardPaths::getTempPath() / "non_existent.patch";
     EXPECT_THROW(
@@ -243,7 +243,7 @@ TEST_F(RcloneCloudGateTest, UploadFiles) {
         },
         SqException);
 
-    // Try upload to non existent remote
+    // Try upload to non-existent remote
     RcloneFolderConfig nonExistentRemoteConfig("non_existent_id",
                                                StandardPaths::getTempPath());
     nonExistentRemoteConfig.remoteType = RcloneFolderConfig::RemoteType::Local;
@@ -307,8 +307,36 @@ TEST_F(RcloneCloudGateTest, DownloadFiles) {
     EXPECT_EQ(readAll(StandardPaths::getTempPath() / "another_test2.patch"),
               readAll(testFilePath2));
 
-    // TODO: test error pathes: requesting a non-existent remote file, using a
-    // non-existent/invalid remote config, an invalid/unwritable destination
+    // Test error pathes
+    // requesting a non-existent remote file
+    EXPECT_THROW(
+        {
+          co_await rcloneCloudGate.downloadFiles(config,
+                                                 {"non_existent_file.patch"},
+                                                 StandardPaths::getTempPath());
+        },
+        SqException);
+    // using a non-existent remote config
+    EXPECT_THROW(
+        {
+          RcloneFolderConfig invalidConfig("invalid_id",
+                                           StandardPaths::getTempPath());
+          invalidConfig.remoteType = RcloneFolderConfig::RemoteType::Local;
+          invalidConfig.cloudPath = fs::path("synqueen") / "invalid_id";
+          co_await rcloneCloudGate.downloadFiles(invalidConfig, {"test.patch"},
+                                                 StandardPaths::getTempPath());
+        },
+        SqException);
+    // cannot create destination folder
+    EXPECT_THROW(
+        {
+          RcloneFolderConfig validConfig("id", StandardPaths::getTempPath());
+          validConfig.remoteType = RcloneFolderConfig::RemoteType::Local;
+          validConfig.cloudPath = fs::path("synqueen") / "id";
+          co_await rcloneCloudGate.downloadFiles(
+              validConfig, {"test.patch"}, testFilePath1 / "subdir_of_a_file");
+        },
+        SqException);
 
     co_await rcloneCloudGate.shutdown();
     co_return;

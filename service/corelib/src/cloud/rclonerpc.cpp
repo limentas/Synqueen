@@ -59,7 +59,7 @@ RcloneRpc::RcloneRpc(uv_loop_t &loop)
 RcloneRpc::~RcloneRpc() {
   // IMPORTANT: librclone docs explicitly state that we must not unload the
   // library. But let's try.
-  uv_dlclose(&rcloneLib);
+  // uv_dlclose(&rcloneLib);
 }
 
 corral::Task<void> RcloneRpc::shutdown() {

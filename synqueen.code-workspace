@@ -20,5 +20,33 @@
     "cmake.environment": {
       "Path": "${env:Path}:${env:SQ_MERCURIAL_PATH}"
     }
+  },
+  "launch": {
+    "version": "0.2.0",
+    "configurations": [
+      {
+        "name": "Debug Selected C++ Test - Windows",
+        "type": "cppvsdbg",
+        "request": "launch",
+        "program": "${cmake.testProgram}",
+        "args": [
+          "${cmake.testArgs}"
+        ],
+        "cwd": "${command:cmake.getLaunchTargetDirectory}",
+        "environment": [
+          {
+            "name": "PATH",
+            "value": "${env:PATH};${command:cmake.buildDirectory}"
+          }
+        ],
+        "stopAtEntry": false,
+        "linux": {
+          "presentation": {
+            "hidden": true
+          }
+        }
+      },
+    ],
+    "compounds": []
   }
 }
