@@ -37,25 +37,69 @@ std::string RcloneProtocol::createCheckCommandStatusCommand(long long jobId) {
 }
 
 void RcloneProtocol::createInitRemoteCommand(const RcloneFolderConfig &config,
+                                             const std::string &remoteName,
                                              json::Document &document) {
   if (config.remoteType == RcloneFolderConfig::RemoteType::GoogleDrive) {
-    createGDriveRemoteCommand(config, document);
+    createGDriveRemoteCommand(config, remoteName, document);
   } else if (config.remoteType == RcloneFolderConfig::RemoteType::Local) {
-    createLocalRemoteCommand(config, document);
+    createLocalRemoteCommand(config, remoteName, document);
   } else {
     throw SqException("Unsupported remote type");
   }
 }
 
-void RcloneProtocol::createCheckFolderExistsCommand(
-    const RcloneFolderConfig &config, json::Document &document) {
+void RcloneProtocol::createCreateCryptCommand(
+    const RcloneFolderConfig &config, const std::string &encryptedRemoteName,
+    const std::string &unencryptedRemoteName,
+    synqueen::utils::SecureString &&password,
+    synqueen::utils::SecureString &&password2, json::Document &document) {
   auto &root = document.SetObject();
-  auto fs = config.id + ":";
+  root.AddMember("name",
+                 json::Value().SetString(encryptedRemoteName.c_str(),
+                                         encryptedRemoteName.size(),
+                                         document.GetAllocator()),
+                 document.GetAllocator());
+  root.AddMember("type", "crypt", document.GetAllocator());
+  auto path = config.cloudPath.generic_string();
+  json::Value parameters(json::kObjectType);
+  // We point remote wrapper to root so that we can work with both remotes
+  // equally
+  auto remotePath = unencryptedRemoteName + ":";
+  parameters.AddMember("remote",
+                       json::Value().SetString(remotePath.c_str(),
+                                               remotePath.size(),
+                                               document.GetAllocator()),
+                       document.GetAllocator());
+  parameters.AddMember("filename_encryption", "off", document.GetAllocator());
+  parameters.AddMember("directory_name_encryption", "false",
+                       document.GetAllocator());
+  parameters.AddMember("password",
+                       json::Value().SetString(password.data(), password.size(),
+                                               document.GetAllocator()),
+                       document.GetAllocator());
+  parameters.AddMember("password2",
+                       json::Value().SetString(password2.data(),
+                                               password2.size(),
+                                               document.GetAllocator()),
+                       document.GetAllocator());
+  parameters.AddMember("filename_encoding", "base64", document.GetAllocator());
+  parameters.AddMember("suffix", "none", document.GetAllocator());
+  parameters.AddMember("description", "Synqueen crypt remote",
+                       document.GetAllocator());
+  root.AddMember("parameters", parameters, document.GetAllocator());
+}
+
+void RcloneProtocol::createGetFileInfoCommand(const RcloneFolderConfig &config,
+                                              const std::string &remoteName,
+                                              const std::string &subpath,
+                                              json::Document &document) {
+  auto &root = document.SetObject();
+  auto fs = remoteName + ":";
   root.AddMember(
       "fs",
       json::Value().SetString(fs.c_str(), fs.size(), document.GetAllocator()),
       document.GetAllocator());
-  auto path = config.cloudPath.generic_string();
+  auto path = (config.cloudPath / subpath).generic_string();
   root.AddMember("remote",
                  json::Value().SetString(path.c_str(), path.size(),
                                          document.GetAllocator()),
@@ -63,9 +107,10 @@ void RcloneProtocol::createCheckFolderExistsCommand(
 }
 
 void RcloneProtocol::createMakeFolderCommand(const RcloneFolderConfig &config,
+                                             const std::string &remoteName,
                                              json::Document &document) {
   auto &root = document.SetObject();
-  auto fs = config.id + ":";
+  auto fs = remoteName + ":";
   root.AddMember(
       "fs",
       json::Value().SetString(fs.c_str(), fs.size(), document.GetAllocator()),
@@ -78,9 +123,10 @@ void RcloneProtocol::createMakeFolderCommand(const RcloneFolderConfig &config,
 }
 
 void RcloneProtocol::createListFilesCommand(const RcloneFolderConfig &config,
+                                            const std::string &remoteName,
                                             json::Document &document) {
   auto &root = document.SetObject();
-  auto fs = config.id + ":";
+  auto fs = remoteName + ":";
   root.AddMember(
       "fs",
       json::Value().SetString(fs.c_str(), fs.size(), document.GetAllocator()),
@@ -102,6 +148,7 @@ void RcloneProtocol::createListFilesCommand(const RcloneFolderConfig &config,
 }
 
 void RcloneProtocol::createUploadFileCommand(const RcloneFolderConfig &config,
+                                             const std::string &remoteName,
                                              const fs::path &localFilePath,
                                              json::Document &document) {
   auto &root = document.SetObject();
@@ -121,7 +168,7 @@ void RcloneProtocol::createUploadFileCommand(const RcloneFolderConfig &config,
                                          document.GetAllocator()),
                  document.GetAllocator());
 
-  auto dstFs = config.id + ":";
+  auto dstFs = remoteName + ":";
   root.AddMember("dstFs",
                  json::Value().SetString(dstFs.c_str(), dstFs.size(),
                                          document.GetAllocator()),
@@ -135,11 +182,12 @@ void RcloneProtocol::createUploadFileCommand(const RcloneFolderConfig &config,
 }
 
 void RcloneProtocol::createDownloadFileCommand(
-    const RcloneFolderConfig &config, const std::string &file,
-    const std::filesystem::path &destination, json::Document &document) {
+    const RcloneFolderConfig &config, const std::string &remoteName,
+    const std::string &file, const std::filesystem::path &destination,
+    json::Document &document) {
   auto &root = document.SetObject();
 
-  auto srcFs = config.id + ":";
+  auto srcFs = remoteName + ":";
   root.AddMember("srcFs",
                  json::Value().SetString(srcFs.c_str(), srcFs.size(),
                                          document.GetAllocator()),
@@ -165,11 +213,12 @@ void RcloneProtocol::createDownloadFileCommand(
 }
 
 void RcloneProtocol::createGDriveRemoteCommand(const RcloneFolderConfig &config,
+                                               const std::string &remoteName,
                                                json::Document &document) {
   auto &root = document.SetObject();
   root.AddMember("type", "drive", document.GetAllocator());
   root.AddMember("name",
-                 json::Value().SetString(config.id.c_str(), config.id.size(),
+                 json::Value().SetString(remoteName.c_str(), remoteName.size(),
                                          document.GetAllocator()),
                  document.GetAllocator());
   json::Value parameters(json::kObjectType);
@@ -179,7 +228,8 @@ void RcloneProtocol::createGDriveRemoteCommand(const RcloneFolderConfig &config,
   parameters.AddMember("description", "Syqueen remote",
                        document.GetAllocator());
   parameters.AddMember("skip_gdocs", true, document.GetAllocator());
-  parameters.AddMember("scope", "drive.file", document.GetAllocator());
+  // drive.appfolder scope lets rclone work in hidden from Web UI app folder
+  parameters.AddMember("scope", "drive.appfolder", document.GetAllocator());
   parameters.AddMember("skip_checksum_gphotos", true, document.GetAllocator());
   // Shared and team drives are not supported atm
   parameters.AddMember("config_change_team_drive", false,
@@ -194,11 +244,12 @@ void RcloneProtocol::createGDriveRemoteCommand(const RcloneFolderConfig &config,
 }
 
 void RcloneProtocol::createLocalRemoteCommand(const RcloneFolderConfig &config,
+                                              const std::string &remoteName,
                                               json::Document &document) {
   auto &root = document.SetObject();
   root.AddMember("type", "local", document.GetAllocator());
   root.AddMember("name",
-                 json::Value().SetString(config.id.c_str(), config.id.size(),
+                 json::Value().SetString(remoteName.c_str(), remoteName.size(),
                                          document.GetAllocator()),
                  document.GetAllocator());
   json::Value parameters(json::kObjectType);

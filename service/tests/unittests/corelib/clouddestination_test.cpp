@@ -27,10 +27,19 @@ namespace fs = std::filesystem;
 class MockCloudGate : public ICloudGate {
 public:
   MOCK_METHOD(corral::Task<void>, shutdown, (), (override));
-  MOCK_METHOD(corral::Task<void>, initDestination,
+  MOCK_METHOD(corral::Task<void>, authenticate,
               (const CloudDestinationConfig &), (override));
+  MOCK_METHOD(corral::Task<void>, tearDown, (const CloudDestinationConfig &),
+              (override));
+  MOCK_METHOD(corral::Task<bool>, doesFileExist,
+              (const CloudDestinationConfig &, const std::string &),
+              (override));
   MOCK_METHOD(corral::Task<bool>, doesFolderExist,
               (const CloudDestinationConfig &), (override));
+  MOCK_METHOD(corral::Task<void>, setupEncryption,
+              (const CloudDestinationConfig &,
+               synqueen::utils::SecureString &&),
+              (override));
   MOCK_METHOD(corral::Task<void>, initFolder, (const CloudDestinationConfig &),
               (override));
   MOCK_METHOD(corral::Task<FileDetailsByFileName>, listFiles,

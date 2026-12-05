@@ -57,6 +57,10 @@ Settings SettingsProvider::loadSettingsFromJson(const fs::path &path) {
   }
 
   Settings settings;
+  if (document.HasMember("rcloneEncryptionKey")) {
+    settings.rcloneEncryptionKey = document["rcloneEncryptionKey"].GetString();
+  }
+
   if (document.HasMember("folders")) {
     auto folders = document["folders"].GetArray();
     for (const auto &folder : folders) {
@@ -157,6 +161,12 @@ void SettingsProvider::saveSettingsToJson(const fs::path &path,
   writer.StartObject();
   writer.Key("version");
   writer.Int(myVersion);
+
+  // TODO: Store the key more securely in the future
+  writer.Key("rcloneEncryptionKey");
+  writer.String(settings.rcloneEncryptionKey.c_str(),
+                settings.rcloneEncryptionKey.length());
+
   writer.Key("folders");
   writer.StartArray();
   for (const auto &folder : settings.folders) {

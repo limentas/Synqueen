@@ -65,6 +65,7 @@ add_library(
   include/utils/systeminfo.hpp
   include/utils/jsontypes.hpp
   include/utils/continuationscheduler.hpp
+  include/utils/securestring.hpp
   src/utils/notifier.hpp
   src/utils/notifier.cpp
   src/utils/scopeguard.cpp
@@ -78,6 +79,7 @@ add_library(
   src/utils/uuid.cpp
   src/utils/corralutils.cpp
   src/utils/continuationscheduler.cpp
+  src/utils/securestring.cpp
   src/uigate/foldermanagementgrpc.hpp
   src/uigate/foldermanagementgrpc.cpp
   src/uigate/iuigateprovider.hpp

@@ -18,32 +18,45 @@ public:
   static std::string createCheckCommandStatusCommand(long long jobId);
 
   static void createInitRemoteCommand(const RcloneFolderConfig &config,
+                                      const std::string &remoteName,
                                       json::Document &document);
 
-  static void createCheckFolderExistsCommand(const RcloneFolderConfig &config,
-                                             json::Document &document);
+  static void createCreateCryptCommand(
+      const RcloneFolderConfig &config, const std::string &encryptedRemoteName,
+      const std::string &unencryptedRemoteName,
+      synqueen::utils::SecureString &&password,
+      synqueen::utils::SecureString &&password2, json::Document &document);
+
+  static void createGetFileInfoCommand(const RcloneFolderConfig &config,
+                                       const std::string &remoteName,
+                                       const std::string &subpath,
+                                       json::Document &document);
 
   static void createMakeFolderCommand(const RcloneFolderConfig &config,
+                                      const std::string &remoteName,
                                       json::Document &document);
 
   static void createListFilesCommand(const RcloneFolderConfig &config,
+                                     const std::string &remoteName,
                                      json::Document &document);
 
-  static void
-  createUploadFileCommand(const RcloneFolderConfig &config,
-                          const std::filesystem::path &localFilePath,
-                          json::Document &document);
+  static void createUploadFileCommand(
+      const RcloneFolderConfig &config, const std::string &remoteName,
+      const std::filesystem::path &localFilePath, json::Document &document);
 
   static void createDownloadFileCommand(
-      const RcloneFolderConfig &config, const std::string &file,
-      const std::filesystem::path &destination, json::Document &document);
+      const RcloneFolderConfig &config, const std::string &remoteName,
+      const std::string &file, const std::filesystem::path &destination,
+      json::Document &document);
 
 private:
   RcloneProtocol() = default;
 
   static void createGDriveRemoteCommand(const RcloneFolderConfig &config,
+                                        const std::string &remoteName,
                                         json::Document &document);
   static void createLocalRemoteCommand(const RcloneFolderConfig &config,
+                                       const std::string &remoteName,
                                        json::Document &document);
 };
 

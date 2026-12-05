@@ -11,9 +11,28 @@ namespace synqueen::cloud {
 corral::Task<void> LocalFolderGate::shutdown() { return corral::noop(); }
 
 corral::Task<void>
-LocalFolderGate::initDestination(const CloudDestinationConfig &config) {
+LocalFolderGate::authenticate(const CloudDestinationConfig &config) {
   // No initialization needed for local folder
   co_return;
+}
+
+corral::Task<void>
+LocalFolderGate::tearDown(const CloudDestinationConfig &config) {
+  // No teardown needed for local folder
+  co_return;
+}
+
+corral::Task<bool>
+LocalFolderGate::doesFileExist(const CloudDestinationConfig &config,
+                               const std::string &fileName) {
+  try {
+    return corral::just(fs::exists(config.cloudPath / fileName) &&
+                        fs::is_regular_file(config.cloudPath / fileName));
+  } catch (const std::exception &e) {
+    SPDLOG_ERROR("Failed to check if local file exists: {}", e.what());
+    throw SqException("Failed to check if local file exists: " +
+                      std::string(e.what()));
+  }
 }
 
 corral::Task<bool>
@@ -26,6 +45,12 @@ LocalFolderGate::doesFolderExist(const CloudDestinationConfig &config) {
     throw SqException("Failed to check if local folder exists: " +
                       std::string(e.what()));
   }
+}
+
+corral::Task<void>
+LocalFolderGate::setupEncryption(const CloudDestinationConfig &config,
+                                 synqueen::utils::SecureString &&password) {
+  co_return;
 }
 
 corral::Task<void>

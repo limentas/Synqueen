@@ -14,6 +14,9 @@ const std::string SettingsProvider::jsonSchema = R"(
     "version": {
       "type": "integer"
     },
+    "rcloneEncryptionKey": {
+      "type": "string"
+    },
     "folders": {
       "type": "array",
       "items": {

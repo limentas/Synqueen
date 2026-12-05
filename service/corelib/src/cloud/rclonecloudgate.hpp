@@ -39,10 +39,21 @@ public:
   virtual corral::Task<void> shutdown() override;
 
   virtual corral::Task<void>
-  initDestination(const CloudDestinationConfig &config) override;
+  authenticate(const CloudDestinationConfig &config) override;
+
+  virtual corral::Task<void>
+  tearDown(const CloudDestinationConfig &config) override;
+
+  virtual corral::Task<bool>
+  doesFileExist(const CloudDestinationConfig &config,
+                const std::string &fileName) override;
 
   virtual corral::Task<bool>
   doesFolderExist(const CloudDestinationConfig &config) override;
+
+  virtual corral::Task<void>
+  setupEncryption(const CloudDestinationConfig &config,
+                  synqueen::utils::SecureString &&password) override;
 
   virtual corral::Task<void>
   initFolder(const CloudDestinationConfig &config) override;
@@ -63,6 +74,17 @@ public:
 private:
   const RcloneFolderConfig &
   getRcloneFolderConfig(const CloudDestinationConfig &config);
+
+  struct FileInfo {
+    bool isDirectory;
+    std::uintmax_t fileSize;
+  };
+  corral::Task<FileInfo> fileInfo(const CloudDestinationConfig &config,
+                                  const std::string &subpath);
+
+  static std::string unencryptedRemoteName(const std::string &id);
+  static std::string encryptedRemoteName(const std::string &id);
+  static std::string remoteName(const RcloneFolderConfig &config);
 
 private:
   RcloneRpc rcloneRpc;

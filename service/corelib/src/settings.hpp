@@ -19,6 +19,7 @@ struct FolderSettings {
 
 struct Settings {
   std::list<FolderSettings> folders;
+  std::string rcloneEncryptionKey;
   bool useLocalCloud = false; // For testing and debugging purposes ATM
 };
 

@@ -6,6 +6,7 @@
 
 #include "cloud/cloudtypes.hpp"
 #include "utils/corralheader.hpp"
+#include "utils/securestring.hpp"
 
 namespace synqueen::cloud {
 
@@ -15,13 +16,26 @@ public:
 
   virtual corral::Task<void> shutdown() = 0;
 
-  // Does authentication for the cloud destination
+  // Authenticates for the cloud destination
   virtual corral::Task<void>
-  initDestination(const CloudDestinationConfig &config) = 0;
+  authenticate(const CloudDestinationConfig &config) = 0;
+
+  // Removes local config related to the cloud destination (authentication,
+  // encryption, etc.)
+  virtual corral::Task<void> tearDown(const CloudDestinationConfig &config) = 0;
+
+  // Checks if a files exists in the cloud destination
+  virtual corral::Task<bool> doesFileExist(const CloudDestinationConfig &config,
+                                           const std::string &fileName) = 0;
 
   // Checks if a subfolder exists in the cloud destination
   virtual corral::Task<bool>
   doesFolderExist(const CloudDestinationConfig &config) = 0;
+
+  // Sets up encryption for the cloud destination
+  virtual corral::Task<void>
+  setupEncryption(const CloudDestinationConfig &config,
+                  synqueen::utils::SecureString &&password) = 0;
 
   // Creates the subfolder and all necessary files inside
   virtual corral::Task<void>
