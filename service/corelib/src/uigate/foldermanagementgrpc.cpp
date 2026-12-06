@@ -62,8 +62,7 @@ FolderManagementGrpc::AddFolder(CallbackServerContext *context,
   taskScheduler->runInEventLoopAsync([this, reactor, response,
                                       path]() -> corral::Task<void> {
     try {
-      co_await provider.addFolder(
-          IUiGateProvider::Folder{std::filesystem::path(path)});
+      co_await provider.addFolder(std::filesystem::path(path));
       reactor->Finish(::grpc::Status::OK);
       co_return;
     } catch (const SqDoesNotExist &e) {

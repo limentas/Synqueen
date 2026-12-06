@@ -39,9 +39,9 @@ std::string RcloneProtocol::createCheckCommandStatusCommand(long long jobId) {
 void RcloneProtocol::createInitRemoteCommand(const RcloneFolderConfig &config,
                                              const std::string &remoteName,
                                              json::Document &document) {
-  if (config.remoteType == RcloneFolderConfig::RemoteType::GoogleDrive) {
+  if (config.cloudType == CloudType::GoogleDrive) {
     createGDriveRemoteCommand(config, remoteName, document);
-  } else if (config.remoteType == RcloneFolderConfig::RemoteType::Local) {
+  } else if (config.cloudType == CloudType::Local) {
     createLocalRemoteCommand(config, remoteName, document);
   } else {
     throw SqException("Unsupported remote type");
@@ -228,8 +228,10 @@ void RcloneProtocol::createGDriveRemoteCommand(const RcloneFolderConfig &config,
   parameters.AddMember("description", "Syqueen remote",
                        document.GetAllocator());
   parameters.AddMember("skip_gdocs", true, document.GetAllocator());
-  // drive.appfolder scope lets rclone work in hidden from Web UI app folder
-  parameters.AddMember("scope", "drive.appfolder", document.GetAllocator());
+  // drive.appfolder scope lets rclone work in a hidden from Web UI app folder
+  // The limitation here is that this folder will be cleared
+  // So we use `drive.file` instead
+  parameters.AddMember("scope", "drive.file", document.GetAllocator());
   parameters.AddMember("skip_checksum_gphotos", true, document.GetAllocator());
   // Shared and team drives are not supported atm
   parameters.AddMember("config_change_team_drive", false,

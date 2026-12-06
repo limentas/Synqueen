@@ -26,10 +26,10 @@ public:
   virtual corral::Task<void> shutdown() override;
 
   virtual corral::Task<void>
-  authenticate(const CloudDestinationConfig &config) override;
+  connectCloud(const CloudDestinationConfig &config) override;
 
   virtual corral::Task<void>
-  tearDown(const CloudDestinationConfig &config) override;
+  disconnectCloud(const CloudDestinationConfig &config) override;
 
   virtual corral::Task<bool>
   doesFileExist(const CloudDestinationConfig &config,

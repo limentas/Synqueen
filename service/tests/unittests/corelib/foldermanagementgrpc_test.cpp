@@ -12,9 +12,21 @@ using namespace grpc;
 class MockUiGateProvider : public IUiGateProvider {
 public:
   MOCK_METHOD(ListFolders, listFolders, (), (const, override));
-  MOCK_METHOD(corral::Task<void>, addFolder, (Folder folder), (override));
+  MOCK_METHOD(corral::Task<void>, addFolder, (std::filesystem::path path),
+              (override));
   MOCK_METHOD(corral::Task<void>, removeFolder, (std::filesystem::path path),
               (override));
+  MOCK_METHOD(corral::Task<void>, connectCloud,
+              (cloud::CloudType type, std::filesystem::path cloudPath),
+              (override));
+  MOCK_METHOD(corral::Task<void>, discardCloud, (), (override));
+  MOCK_METHOD(corral::Task<IUiGateProvider::ExistentCloud>, checkCloudUsed, (),
+              (override));
+  MOCK_METHOD(corral::Task<bool>, tryDecryptCloud,
+              (utils::SecureString && password), (override));
+  MOCK_METHOD(corral::Task<void>, setupCloudStructure, (), (override));
+  MOCK_METHOD(corral::Task<void>, stageCloudForFolder,
+              (std::filesystem::path path), (override));
 };
 
 TEST(FolderManagementGrpcTest, CtorDtor) {

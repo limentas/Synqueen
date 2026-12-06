@@ -115,46 +115,43 @@ IUiGateProvider::ListFolders Synchronizer::listFolders() const {
   return result;
 }
 
-corral::Task<void> Synchronizer::addFolder(Folder folder) {
-  SPDLOG_INFO("Add folder {} requested with {} cloud destinations", folder.path,
-              folder.cloudDestinations.size());
+corral::Task<void> Synchronizer::addFolder(std::filesystem::path path) {
+  auto normalizedPath = Synchronizer::normalizePath(path);
+  SPDLOG_INFO("Add folder {} requested", normalizedPath);
   try {
-    co_await patchBackend->initRepoFolder(folder.path);
+    co_await patchBackend->initRepoFolder(normalizedPath);
   } catch (const std::exception &e) {
-    SPDLOG_ERROR("Failed to initialize repo folder {}: {}", folder.path,
+    SPDLOG_ERROR("Failed to initialize repo folder {}: {}", normalizedPath,
                  e.what());
     throw;
   }
 
   auto id = generateUUID();
   try {
-    auto folderSettingsEntry =
-        FolderSettings{.id = id,
-                       .path = folder.path,
-                       .cloudDestinations = folder.cloudDestinations};
+    auto folderSettingsEntry = FolderSettings{
+        .id = id, .path = normalizedPath, .cloudDestinations = {}};
     this->settings.folders.push_back(std::move(folderSettingsEntry));
     saveSettings();
 
     auto patchStorage =
         std::make_unique<PatchStorage>(Synchronizer::getFolderDataPath(id));
     auto folderManager = std::make_unique<FolderManager>(
-        id, folder.path, *patchBackend, *patchStorage, *nursery);
-    std::list<CloudDestinationPtr> cloudDestinations;
-    for (const auto &config : folder.cloudDestinations) {
-      auto cloudDestination = std::make_unique<CloudDestination>(
-          *cloudGate, config, *patchStorage, *nursery);
-      cloudDestinations.push_back(std::move(cloudDestination));
-    }
+        id, normalizedPath, *patchBackend, *patchStorage, *nursery);
+    // std::list<CloudDestinationPtr> cloudDestinations;
+    // for (const auto &config : folder.cloudDestinations) {
+    //   auto cloudDestination = std::make_unique<CloudDestination>(
+    //       *cloudGate, config, *patchStorage, *nursery);
+    //   cloudDestinations.push_back(std::move(cloudDestination));
+    // }
     auto f = FolderStruct{
-        .path = folder.path,
+        .path = normalizedPath,
         .patchStorage = std::move(patchStorage),
         .folderManager = std::move(folderManager),
-        .cloudDestinations = std::move(cloudDestinations),
     };
 
     folders.push_back(std::move(f));
   } catch (const std::exception &e) {
-    SPDLOG_ERROR("Failed to add folder {}: {}", folder.path, e.what());
+    SPDLOG_ERROR("Failed to add folder {}: {}", normalizedPath, e.what());
     throw;
   }
 
@@ -162,6 +159,47 @@ corral::Task<void> Synchronizer::addFolder(Folder folder) {
 }
 
 corral::Task<void> Synchronizer::removeFolder(std::filesystem::path path) {
+  co_return;
+}
+
+corral::Task<void> Synchronizer::connectCloud(CloudType type,
+                                              std::filesystem::path cloudPath) {
+  co_await tearDownTempCloud();
+  tempCloudDestinationConfig = makeCloudDestinationConfig(type, cloudPath);
+  co_await cloudGate->connectCloud(*tempCloudDestinationConfig);
+}
+
+corral::Task<void> Synchronizer::discardCloud() {
+  co_await tearDownTempCloud();
+}
+
+corral::Task<IUiGateProvider::ExistentCloud> Synchronizer::checkCloudUsed() {
+  co_return IUiGateProvider::ExistentCloud{};
+}
+
+corral::Task<bool>
+Synchronizer::tryDecryptCloud(utils::SecureString &&password) {
+  co_return false;
+}
+
+corral::Task<void> Synchronizer::setupCloudStructure() { co_return; }
+
+corral::Task<void>
+Synchronizer::stageCloudForFolder(std::filesystem::path path) {
+  if (!tempCloudDestinationConfig) {
+    throw SqException("No temporary cloud destination configured");
+  }
+  auto &folder = folderByPath(path);
+  folder.cloudDestinations.push_back(std::make_unique<CloudDestination>(
+      *cloudGate, tempCloudDestinationConfig, *folder.patchStorage, *nursery));
+
+  for (auto &folderSettings : settings.folders) {
+    if (folderSettings.path == folder.path) {
+      folderSettings.cloudDestinations.push_back(tempCloudDestinationConfig);
+      break;
+    }
+  }
+  saveSettings();
   co_return;
 }
 
@@ -223,9 +261,48 @@ uv_async_t *Synchronizer::createAsyncEvent(uv_loop_t &loop,
   return event;
 }
 
+CloudDestinationConfigPtr
+Synchronizer::makeCloudDestinationConfig(CloudType type,
+                                         std::filesystem::path cloudPath) {
+  auto id = generateUUID();
+  if (settings.useLocalCloud) {
+    assert(type == CloudType::Local);
+    return std::make_shared<LocalFolderConfig>(id, cloudPath);
+  }
+  auto config = std::make_shared<RcloneFolderConfig>(id, cloudPath);
+  config->cloudType = type;
+  return config;
+}
+
+corral::Task<void> Synchronizer::tearDownTempCloud() {
+  if (tempCloudDestinationConfig == nullptr)
+    co_return;
+
+  assert(cloudGate &&
+         "Cloud gate must be initialized before tearing down temp cloud.");
+  co_await cloudGate->disconnectCloud(*tempCloudDestinationConfig);
+  tempCloudDestinationConfig.reset();
+}
+
+Synchronizer::FolderStruct &
+Synchronizer::folderByPath(const std::filesystem::path &path) {
+  auto normalizedPath = normalizePath(path);
+  for (auto &folder : folders) {
+    if (folder.path == normalizedPath) {
+      return folder;
+    }
+  }
+  throw SqException("Folder not found for path: " + path.string());
+}
+
 std::filesystem::path
 Synchronizer::getFolderDataPath(const std::string &folderId) {
   return StandardPaths::getDataPath() / "folders" / folderId;
+}
+
+std::filesystem::path
+Synchronizer::normalizePath(const std::filesystem::path &path) {
+  return std::filesystem::absolute(path).lexically_normal();
 }
 
 } // namespace synqueen

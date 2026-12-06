@@ -108,14 +108,14 @@ Settings SettingsProvider::loadSettingsFromJson(const fs::path &path) {
             break;
           }
           case CloudGateType::Rclone: {
-            if (!cloudDest.HasMember("remoteType")) {
+            if (!cloudDest.HasMember("cloudType")) {
               SPDLOG_ERROR(
-                  "Cloud destination missing 'remoteType' field for folder "
+                  "Cloud destination missing 'cloudType' field for folder "
                   "{}. Skipping this entry.",
                   folderSettings.path);
               continue;
             }
-            auto remoteType = cloudDest["remoteType"].GetString();
+            auto cloudType = cloudDest["cloudType"].GetString();
             if (!cloudDest.HasMember("useEncryption")) {
               SPDLOG_ERROR(
                   "Cloud destination missing 'useEncryption' field for folder "
@@ -125,7 +125,7 @@ Settings SettingsProvider::loadSettingsFromJson(const fs::path &path) {
             }
             auto useEncryption = cloudDest["useEncryption"].GetBool();
             auto c = std::make_shared<RcloneFolderConfig>(id, fs::path(path));
-            c->remoteType = rcloneRemoteTypeFromString(remoteType);
+            c->cloudType = cloudTypeFromString(cloudType);
             c->useEncryption = useEncryption;
 
             folderSettings.cloudDestinations.push_back(c);
@@ -191,9 +191,9 @@ void SettingsProvider::saveSettingsToJson(const fs::path &path,
       if (cloudDestPtr->gateType() == CloudGateType::Rclone) {
         auto rclonePtr =
             std::static_pointer_cast<RcloneFolderConfig>(cloudDestPtr);
-        writer.Key("remoteType");
-        auto remoteTypeStr = rcloneRemoteTypeToString(rclonePtr->remoteType);
-        writer.String(remoteTypeStr.c_str(), remoteTypeStr.length());
+        writer.Key("cloudType");
+        auto cloudTypeStr = cloudTypeToString(rclonePtr->cloudType);
+        writer.String(cloudTypeStr.c_str(), cloudTypeStr.length());
         writer.Key("useEncryption");
         writer.Bool(rclonePtr->useEncryption);
       }
@@ -232,30 +232,29 @@ bool SettingsProvider::validateSchema(const Document &document,
   return true;
 }
 
-std::string SettingsProvider::rcloneRemoteTypeToString(
-    RcloneFolderConfig::RemoteType remoteType) {
-  switch (remoteType) {
-  case RcloneFolderConfig::RemoteType::Local:
+std::string SettingsProvider::cloudTypeToString(CloudType cloudType) {
+  switch (cloudType) {
+  case CloudType::Local:
     return "Local";
-  case RcloneFolderConfig::RemoteType::GoogleDrive:
+  case CloudType::GoogleDrive:
     return "GoogleDrive";
-  case RcloneFolderConfig::RemoteType::OneDrive:
+  case CloudType::OneDrive:
     return "OneDrive";
   default:
-    throw SqException("Unsupported Rclone remote type");
+    throw SqException("Unsupported cloud type");
   }
 }
 
-RcloneFolderConfig::RemoteType
-SettingsProvider::rcloneRemoteTypeFromString(const std::string &remoteTypeStr) {
-  if (remoteTypeStr == "Local") {
-    return RcloneFolderConfig::RemoteType::Local;
-  } else if (remoteTypeStr == "GoogleDrive") {
-    return RcloneFolderConfig::RemoteType::GoogleDrive;
-  } else if (remoteTypeStr == "OneDrive") {
-    return RcloneFolderConfig::RemoteType::OneDrive;
+CloudType
+SettingsProvider::cloudTypeFromString(const std::string &cloudTypeStr) {
+  if (cloudTypeStr == "Local") {
+    return CloudType::Local;
+  } else if (cloudTypeStr == "GoogleDrive") {
+    return CloudType::GoogleDrive;
+  } else if (cloudTypeStr == "OneDrive") {
+    return CloudType::OneDrive;
   } else {
-    throw SqException("Unsupported Rclone remote type string");
+    throw SqException("Unsupported cloud type string");
   }
 }
 

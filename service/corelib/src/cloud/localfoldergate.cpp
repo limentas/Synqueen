@@ -11,13 +11,13 @@ namespace synqueen::cloud {
 corral::Task<void> LocalFolderGate::shutdown() { return corral::noop(); }
 
 corral::Task<void>
-LocalFolderGate::authenticate(const CloudDestinationConfig &config) {
+LocalFolderGate::connectCloud(const CloudDestinationConfig &config) {
   // No initialization needed for local folder
   co_return;
 }
 
 corral::Task<void>
-LocalFolderGate::tearDown(const CloudDestinationConfig &config) {
+LocalFolderGate::disconnectCloud(const CloudDestinationConfig &config) {
   // No teardown needed for local folder
   co_return;
 }

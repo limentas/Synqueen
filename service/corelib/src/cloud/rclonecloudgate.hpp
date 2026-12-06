@@ -19,15 +19,7 @@ public:
     return CloudGateType::Rclone;
   }
 
-  enum class RemoteType {
-    Unspecified,
-    Local,
-    GoogleDrive,
-    OneDrive,
-    // Add other remote types as needed
-  };
-
-  RemoteType remoteType = RemoteType::Unspecified;
+  CloudType cloudType = CloudType::Unspecified;
   bool useEncryption = false;
 };
 
@@ -39,10 +31,10 @@ public:
   virtual corral::Task<void> shutdown() override;
 
   virtual corral::Task<void>
-  authenticate(const CloudDestinationConfig &config) override;
+  connectCloud(const CloudDestinationConfig &config) override;
 
   virtual corral::Task<void>
-  tearDown(const CloudDestinationConfig &config) override;
+  disconnectCloud(const CloudDestinationConfig &config) override;
 
   virtual corral::Task<bool>
   doesFileExist(const CloudDestinationConfig &config,

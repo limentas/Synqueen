@@ -26,6 +26,8 @@ public:
 
 typedef std::shared_ptr<CloudDestinationConfig> CloudDestinationConfigPtr;
 
+enum class CloudType { Unspecified, Local, GoogleDrive, OneDrive };
+
 struct FileDetails {
   std::string fileName;
   std::size_t fileSize;

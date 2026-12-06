@@ -35,10 +35,8 @@ private:
   Settings createDefaultSettingsFile(const std::filesystem::path &path);
   bool validateSchema(const rapidjson::Document &document,
                       std::string &errorMessage);
-  std::string
-  rcloneRemoteTypeToString(cloud::RcloneFolderConfig::RemoteType remoteType);
-  cloud::RcloneFolderConfig::RemoteType
-  rcloneRemoteTypeFromString(const std::string &remoteTypeStr);
+  std::string cloudTypeToString(cloud::CloudType cloudType);
+  cloud::CloudType cloudTypeFromString(const std::string &cloudTypeStr);
 
 private:
   static const std::string jsonSchema;

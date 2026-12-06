@@ -6,6 +6,7 @@
 #include "testutils.hpp"
 #include "utils/corraleventlooptraits.hpp"
 #include "utils/corralheader.hpp"
+#include "utils/scopeguard.hpp"
 #include "utils/standardpaths.hpp"
 
 #include <filesystem>
@@ -62,9 +63,11 @@ TEST_F(SynchronizerTest, AddFolder) {
           [&synchronizer](corral::TaskStarted<> started) -> corral::Task<> {
             co_await synchronizer.run(std::move(started));
           });
-      auto config = std::make_shared<LocalFolderConfig>("id", cloudPath);
-      co_await synchronizer.addFolder(IUiGateProvider::Folder{
-          .path = repoPath, .cloudDestinations = {config}});
+      co_await synchronizer.addFolder(repoPath);
+
+      co_await synchronizer.connectCloud(CloudType::Local, cloudPath);
+      co_await synchronizer.setupCloudStructure();
+      co_await synchronizer.stageCloudForFolder(repoPath);
 
       auto folders = synchronizer.listFolders();
       EXPECT_EQ(folders.size(), 1);
@@ -125,9 +128,11 @@ TEST_F(SynchronizerTest, PatchUploadAndDownload) {
           [&synchronizer](corral::TaskStarted<> started) -> corral::Task<> {
             co_await synchronizer.run(std::move(started));
           });
-      auto config = std::make_shared<LocalFolderConfig>("id", cloudPath);
-      co_await synchronizer.addFolder(IUiGateProvider::Folder{
-          .path = repoPath1, .cloudDestinations = {config}});
+      co_await synchronizer.addFolder(repoPath1);
+
+      co_await synchronizer.connectCloud(CloudType::Local, cloudPath);
+      co_await synchronizer.setupCloudStructure();
+      co_await synchronizer.stageCloudForFolder(repoPath1);
 
       // Create a new file in the repo to trigger the upload
       std::ofstream(repoPath1 / "file.txt").put('a');
@@ -148,9 +153,11 @@ TEST_F(SynchronizerTest, PatchUploadAndDownload) {
       EXPECT_EQ(filesInFolder(cloudPath), 2);
 
       // Now let's create another repo and point to the same local cloud path
-      auto config2 = std::make_shared<LocalFolderConfig>("id2", cloudPath);
-      co_await synchronizer.addFolder(IUiGateProvider::Folder{
-          .path = repoPath2, .cloudDestinations = {config2}});
+      co_await synchronizer.addFolder(repoPath2);
+
+      co_await synchronizer.connectCloud(CloudType::Local, cloudPath);
+      co_await synchronizer.setupCloudStructure();
+      co_await synchronizer.stageCloudForFolder(repoPath2);
 
       synchronizer.checkAllRemotes();
 
@@ -214,12 +221,22 @@ TEST_F(SynchronizerTest, TwoFoldersViaTwoClouds) {
           [&synchronizer](corral::TaskStarted<> started) -> corral::Task<> {
             co_await synchronizer.run(std::move(started));
           });
-      auto config1 = std::make_shared<LocalFolderConfig>("id1", cloudPath1);
-      auto config2 = std::make_shared<LocalFolderConfig>("id2", cloudPath2);
-      co_await synchronizer.addFolder(IUiGateProvider::Folder{
-          .path = repoPath1, .cloudDestinations = {config1, config2}});
-      co_await synchronizer.addFolder(IUiGateProvider::Folder{
-          .path = repoPath2, .cloudDestinations = {config1, config2}});
+      co_await synchronizer.addFolder(repoPath1);
+
+      co_await synchronizer.connectCloud(CloudType::Local, cloudPath1);
+      co_await synchronizer.setupCloudStructure();
+      co_await synchronizer.stageCloudForFolder(repoPath1);
+      co_await synchronizer.connectCloud(CloudType::Local, cloudPath2);
+      co_await synchronizer.setupCloudStructure();
+      co_await synchronizer.stageCloudForFolder(repoPath1);
+
+      co_await synchronizer.addFolder(repoPath2);
+      co_await synchronizer.connectCloud(CloudType::Local, cloudPath1);
+      co_await synchronizer.setupCloudStructure();
+      co_await synchronizer.stageCloudForFolder(repoPath2);
+      co_await synchronizer.connectCloud(CloudType::Local, cloudPath2);
+      co_await synchronizer.setupCloudStructure();
+      co_await synchronizer.stageCloudForFolder(repoPath2);
 
       synchronizer.checkAllLocal();
       synchronizer.checkAllRemotes();
@@ -282,12 +299,18 @@ TEST_F(SynchronizerTest, SimultaneousChangesNoConflict) {
           [&synchronizer](corral::TaskStarted<> started) -> corral::Task<> {
             co_await synchronizer.run(std::move(started));
           });
-      auto config1 = std::make_shared<LocalFolderConfig>("id1", cloudPath);
-      auto config2 = std::make_shared<LocalFolderConfig>("id2", cloudPath);
-      co_await synchronizer.addFolder(IUiGateProvider::Folder{
-          .path = repoPath1, .cloudDestinations = {config1}});
-      co_await synchronizer.addFolder(IUiGateProvider::Folder{
-          .path = repoPath2, .cloudDestinations = {config2}});
+
+      co_await synchronizer.addFolder(repoPath1);
+
+      co_await synchronizer.connectCloud(CloudType::Local, cloudPath);
+      co_await synchronizer.setupCloudStructure();
+      co_await synchronizer.stageCloudForFolder(repoPath1);
+
+      co_await synchronizer.addFolder(repoPath2);
+
+      co_await synchronizer.connectCloud(CloudType::Local, cloudPath);
+      co_await synchronizer.setupCloudStructure();
+      co_await synchronizer.stageCloudForFolder(repoPath2);
 
       // Create a new file in each repo copy
       std::ofstream(repoPath1 / "file1.txt").put('a');
@@ -302,6 +325,106 @@ TEST_F(SynchronizerTest, SimultaneousChangesNoConflict) {
       EXPECT_EQ(filesInFolder(cloudPath), 2);
       EXPECT_EQ(filesInFolder(repoPath1), 2);
       EXPECT_EQ(filesInFolder(repoPath2), 2);
+
+      // We need to give more time for rest commands to finish
+      co_await sleepFor(*loop, 200ms);
+
+      synchronizer.shutdown();
+      co_return corral::join;
+    };
+
+    co_return;
+  });
+}
+
+TEST_F(SynchronizerTest, RcloneBackend) {
+  auto l = new uv_loop_t();
+  auto r = uv_loop_init(l);
+  EXPECT_EQ(r, 0);
+  auto loop = LoopPtr(l, deleteLoop);
+  corral::run(*loop, [&loop]() -> corral::Task<void> {
+    auto tempFolder = createTemporaryFolder("sq_test");
+    auto cloudPath = tempFolder / "cloud";
+    auto repoPath1 = tempFolder / "repo1";
+    auto repoPath2 = tempFolder / "repo2";
+    fs::create_directories(cloudPath);
+    fs::create_directories(repoPath1);
+    fs::create_directories(repoPath2);
+
+    // local remote root is set to working path and there is no way to do
+    // something in an upper folder
+    auto cloudRoot = StandardPaths::getTempPath();
+    uv_chdir(cloudRoot.string().c_str());
+    // Just to not hold the temp dir from removing
+    SQ_DEFER(uv_chdir("/"));
+
+    Settings settings{.useLocalCloud = false};
+    Synchronizer synchronizer(*loop, settings, [](const Settings &s) {});
+    CORRAL_WITH_NURSERY(n) {
+      co_await n.start(
+          [&synchronizer](corral::TaskStarted<> started) -> corral::Task<> {
+            co_await synchronizer.run(std::move(started));
+          });
+
+      co_await synchronizer.addFolder(repoPath1);
+
+      co_await synchronizer.connectCloud(
+          CloudType::Local, cloudPath.lexically_relative(cloudRoot));
+      co_await synchronizer.setupCloudStructure();
+      co_await synchronizer.stageCloudForFolder(repoPath1);
+
+      // Create a new file in the repo to trigger the upload
+      std::ofstream(repoPath1 / "file.txt").put('a');
+      synchronizer.checkAllLocal();
+
+      TestConditionalWaiter waiter(
+          *loop, [cloudPath]() { return filesInFolder(cloudPath) >= 1; });
+      EXPECT_TRUE(co_await waiter.waitFor(500ms));
+      EXPECT_EQ(filesInFolder(cloudPath), 1);
+
+      // Change the file to trigger another upload
+      std::ofstream(repoPath1 / "file.txt").put('b');
+      synchronizer.checkAllLocal();
+
+      TestConditionalWaiter waiter2(
+          *loop, [cloudPath]() { return filesInFolder(cloudPath) >= 2; });
+      EXPECT_TRUE(co_await waiter2.waitFor(500ms));
+      EXPECT_EQ(filesInFolder(cloudPath), 2);
+
+      // Now let's create another repo and point to the same local cloud path
+      co_await synchronizer.addFolder(repoPath2);
+
+      co_await synchronizer.connectCloud(
+          CloudType::Local, cloudPath.lexically_relative(cloudRoot));
+      co_await synchronizer.setupCloudStructure();
+      co_await synchronizer.stageCloudForFolder(repoPath2);
+
+      synchronizer.checkAllRemotes();
+
+      TestConditionalWaiter waiter3(*loop, [repoPath1, repoPath2]() {
+        return readAll(repoPath1 / "file.txt") ==
+               readAll(repoPath2 / "file.txt");
+      });
+      EXPECT_TRUE(co_await waiter3.waitFor(500ms));
+      // We need to give more time for rest commands to finish
+      // (for example `hg summary`)
+      co_await sleepFor(*loop, 200ms);
+
+      // Now let's modify repo 2
+      std::ofstream(repoPath2 / "file.txt").put('c');
+      synchronizer.checkAllLocal();
+
+      TestConditionalWaiter waiter4(
+          *loop, [cloudPath]() { return filesInFolder(cloudPath) >= 3; });
+      EXPECT_TRUE(co_await waiter4.waitFor(500ms));
+      EXPECT_EQ(filesInFolder(cloudPath), 3);
+
+      synchronizer.checkAllRemotes();
+      TestConditionalWaiter waiter5(*loop, [repoPath1, repoPath2]() {
+        return readAll(repoPath1 / "file.txt") ==
+               readAll(repoPath2 / "file.txt");
+      });
+      EXPECT_TRUE(co_await waiter5.waitFor(500ms));
 
       // We need to give more time for rest commands to finish
       co_await sleepFor(*loop, 200ms);

@@ -16,15 +16,16 @@ public:
 
   virtual corral::Task<void> shutdown() = 0;
 
-  // Authenticates for the cloud destination
+  // Connects to the cloud destination
   virtual corral::Task<void>
-  authenticate(const CloudDestinationConfig &config) = 0;
+  connectCloud(const CloudDestinationConfig &config) = 0;
 
   // Removes local config related to the cloud destination (authentication,
   // encryption, etc.)
-  virtual corral::Task<void> tearDown(const CloudDestinationConfig &config) = 0;
+  virtual corral::Task<void>
+  disconnectCloud(const CloudDestinationConfig &config) = 0;
 
-  // Checks if a files exists in the cloud destination
+  // Checks if a file exists in the cloud destination
   virtual corral::Task<bool> doesFileExist(const CloudDestinationConfig &config,
                                            const std::string &fileName) = 0;
 

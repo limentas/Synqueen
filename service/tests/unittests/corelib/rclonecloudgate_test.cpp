@@ -45,8 +45,8 @@ TEST_F(RcloneCloudGateTest, AuthLocalFolderDestination) {
     ContinuationScheduler::initialize(*loop);
     RcloneCloudGate rcloneCloudGate(*loop);
     RcloneFolderConfig config("id", StandardPaths::getTempPath());
-    config.remoteType = RcloneFolderConfig::RemoteType::Local;
-    co_await rcloneCloudGate.authenticate(config);
+    config.cloudType = CloudType::Local;
+    co_await rcloneCloudGate.connectCloud(config);
     co_await rcloneCloudGate.shutdown();
     co_return;
   });
@@ -59,16 +59,16 @@ TEST_F(RcloneCloudGateTest, DoesFolderExist) {
   auto loop = LoopPtr(l, deleteLoop);
   // local remote root is set to working path and there is no way to do
   // something in an upper folder
-  uv_chdir((StandardPaths::getTempPath()).string().c_str());
+  uv_chdir(StandardPaths::getTempPath().string().c_str());
   // Just to not hold the temp dir from removing
   SQ_DEFER(uv_chdir("/"));
   corral::run(*loop, [&loop]() -> corral::Task<void> {
     ContinuationScheduler::initialize(*loop);
     RcloneCloudGate rcloneCloudGate(*loop);
     RcloneFolderConfig config("id", StandardPaths::getTempPath());
-    config.remoteType = RcloneFolderConfig::RemoteType::Local;
+    config.cloudType = CloudType::Local;
     config.cloudPath = fs::path("synqueen") / "id";
-    co_await rcloneCloudGate.authenticate(config);
+    co_await rcloneCloudGate.connectCloud(config);
 
     // Initially, the folder should not exist
     auto exists = co_await rcloneCloudGate.doesFolderExist(config);
@@ -109,16 +109,16 @@ TEST_F(RcloneCloudGateTest, DoesFileExist) {
   auto loop = LoopPtr(l, deleteLoop);
   // local remote root is set to working path and there is no way to do
   // something in an upper folder
-  uv_chdir((StandardPaths::getTempPath()).string().c_str());
+  uv_chdir(StandardPaths::getTempPath().string().c_str());
   // Just to not hold the temp dir from removing
   SQ_DEFER(uv_chdir("/"));
   corral::run(*loop, [&loop]() -> corral::Task<void> {
     ContinuationScheduler::initialize(*loop);
     RcloneCloudGate rcloneCloudGate(*loop);
     RcloneFolderConfig config("id", StandardPaths::getTempPath());
-    config.remoteType = RcloneFolderConfig::RemoteType::Local;
+    config.cloudType = CloudType::Local;
     config.cloudPath = fs::path("synqueen") / "id";
-    co_await rcloneCloudGate.authenticate(config);
+    co_await rcloneCloudGate.connectCloud(config);
 
     // Initially, the file should not exist
     auto exists = co_await rcloneCloudGate.doesFileExist(config, "test.patch");
@@ -155,16 +155,16 @@ TEST_F(RcloneCloudGateTest, InitFolder) {
   auto loop = LoopPtr(l, deleteLoop);
   // local remote root is set to working path and there is no way to do
   // something in an upper folder
-  uv_chdir((StandardPaths::getTempPath()).string().c_str());
+  uv_chdir(StandardPaths::getTempPath().string().c_str());
   // Just to not hold the temp dir from removing
   SQ_DEFER(uv_chdir("/"));
   corral::run(*loop, [&loop]() -> corral::Task<void> {
     ContinuationScheduler::initialize(*loop);
     RcloneCloudGate rcloneCloudGate(*loop);
     RcloneFolderConfig config("id", StandardPaths::getTempPath());
-    config.remoteType = RcloneFolderConfig::RemoteType::Local;
+    config.cloudType = CloudType::Local;
     config.cloudPath = fs::path("synqueen") / "id";
-    co_await rcloneCloudGate.authenticate(config);
+    co_await rcloneCloudGate.connectCloud(config);
     co_await rcloneCloudGate.initFolder(config);
     auto exists = co_await rcloneCloudGate.doesFolderExist(config);
     EXPECT_TRUE(exists);
@@ -181,16 +181,16 @@ TEST_F(RcloneCloudGateTest, ListFiles) {
   auto loop = LoopPtr(l, deleteLoop);
   // local remote root is set to working path and there is no way to do
   // something in an upper folder
-  uv_chdir((StandardPaths::getTempPath()).string().c_str());
+  uv_chdir(StandardPaths::getTempPath().string().c_str());
   // Just to not hold the temp dir from removing
   SQ_DEFER(uv_chdir("/"));
   corral::run(*loop, [&loop]() -> corral::Task<void> {
     ContinuationScheduler::initialize(*loop);
     RcloneCloudGate rcloneCloudGate(*loop);
     RcloneFolderConfig config("id", StandardPaths::getTempPath());
-    config.remoteType = RcloneFolderConfig::RemoteType::Local;
+    config.cloudType = CloudType::Local;
     config.cloudPath = fs::path("synqueen") / "id";
-    co_await rcloneCloudGate.authenticate(config);
+    co_await rcloneCloudGate.connectCloud(config);
     co_await rcloneCloudGate.initFolder(config);
 
     auto files = co_await rcloneCloudGate.listFiles(config, {".patch"});
@@ -224,7 +224,7 @@ TEST_F(RcloneCloudGateTest, ListFiles) {
     // Non-existent remote
     RcloneFolderConfig nonExistentRemoteConfig("nonexistent",
                                                StandardPaths::getTempPath());
-    nonExistentRemoteConfig.remoteType = RcloneFolderConfig::RemoteType::Local;
+    nonExistentRemoteConfig.cloudType = CloudType::Local;
     nonExistentRemoteConfig.cloudPath = fs::path("synqueen") / "nonexistent";
     EXPECT_THROW(
         {
@@ -246,16 +246,16 @@ TEST_F(RcloneCloudGateTest, UploadFiles) {
   auto loop = LoopPtr(l, deleteLoop);
   // local remote root is set to working path and there is no way to do
   // something in an upper folder
-  uv_chdir((StandardPaths::getTempPath()).string().c_str());
+  uv_chdir(StandardPaths::getTempPath().string().c_str());
   // Just to not hold the temp dir from removing
   SQ_DEFER(uv_chdir("/"));
   corral::run(*loop, [&loop]() -> corral::Task<void> {
     ContinuationScheduler::initialize(*loop);
     RcloneCloudGate rcloneCloudGate(*loop);
     RcloneFolderConfig config("id", StandardPaths::getTempPath());
-    config.remoteType = RcloneFolderConfig::RemoteType::Local;
+    config.cloudType = CloudType::Local;
     config.cloudPath = fs::path("synqueen") / "id";
-    co_await rcloneCloudGate.authenticate(config);
+    co_await rcloneCloudGate.connectCloud(config);
     co_await rcloneCloudGate.initFolder(config);
 
     auto files = co_await rcloneCloudGate.listFiles(config, {".patch"});
@@ -300,7 +300,7 @@ TEST_F(RcloneCloudGateTest, UploadFiles) {
     // Try upload to non-existent remote
     RcloneFolderConfig nonExistentRemoteConfig("non_existent_id",
                                                StandardPaths::getTempPath());
-    nonExistentRemoteConfig.remoteType = RcloneFolderConfig::RemoteType::Local;
+    nonExistentRemoteConfig.cloudType = CloudType::Local;
     nonExistentRemoteConfig.cloudPath =
         fs::path("synqueen") / "non_existent_id";
     EXPECT_THROW(
@@ -322,16 +322,16 @@ TEST_F(RcloneCloudGateTest, DownloadFiles) {
   auto loop = LoopPtr(l, deleteLoop);
   // local remote root is set to working path and there is no way to do
   // something in an upper folder
-  uv_chdir((StandardPaths::getTempPath()).string().c_str());
+  uv_chdir(StandardPaths::getTempPath().string().c_str());
   // Just to not hold the temp dir from removing
   SQ_DEFER(uv_chdir("/"));
   corral::run(*loop, [&loop]() -> corral::Task<void> {
     ContinuationScheduler::initialize(*loop);
     RcloneCloudGate rcloneCloudGate(*loop);
     RcloneFolderConfig config("id", StandardPaths::getTempPath());
-    config.remoteType = RcloneFolderConfig::RemoteType::Local;
+    config.cloudType = CloudType::Local;
     config.cloudPath = fs::path("synqueen") / "id";
-    co_await rcloneCloudGate.authenticate(config);
+    co_await rcloneCloudGate.connectCloud(config);
     co_await rcloneCloudGate.initFolder(config);
 
     // Create test files in remote folder
@@ -375,7 +375,7 @@ TEST_F(RcloneCloudGateTest, DownloadFiles) {
         {
           RcloneFolderConfig invalidConfig("invalid_id",
                                            StandardPaths::getTempPath());
-          invalidConfig.remoteType = RcloneFolderConfig::RemoteType::Local;
+          invalidConfig.cloudType = CloudType::Local;
           invalidConfig.cloudPath = fs::path("synqueen") / "invalid_id";
           co_await rcloneCloudGate.downloadFiles(invalidConfig, {"test.patch"},
                                                  StandardPaths::getTempPath());
@@ -385,7 +385,7 @@ TEST_F(RcloneCloudGateTest, DownloadFiles) {
     EXPECT_THROW(
         {
           RcloneFolderConfig validConfig("id", StandardPaths::getTempPath());
-          validConfig.remoteType = RcloneFolderConfig::RemoteType::Local;
+          validConfig.cloudType = CloudType::Local;
           validConfig.cloudPath = fs::path("synqueen") / "id";
           co_await rcloneCloudGate.downloadFiles(
               validConfig, {"test.patch"}, testFilePath1 / "subdir_of_a_file");
@@ -404,17 +404,17 @@ TEST_F(RcloneCloudGateTest, SetupEncryption) {
   auto loop = LoopPtr(l, deleteLoop);
   // local remote root is set to working path and there is no way to do
   // something in an upper folder
-  uv_chdir((StandardPaths::getTempPath()).string().c_str());
+  uv_chdir(StandardPaths::getTempPath().string().c_str());
   // Just to not hold the temp dir from removing
   SQ_DEFER(uv_chdir("/"));
   corral::run(*loop, [&loop]() -> corral::Task<void> {
     ContinuationScheduler::initialize(*loop);
     RcloneCloudGate rcloneCloudGate(*loop);
     RcloneFolderConfig config("id", StandardPaths::getTempPath());
-    config.remoteType = RcloneFolderConfig::RemoteType::Local;
+    config.cloudType = CloudType::Local;
     config.cloudPath = fs::path("synqueen") / "id";
     config.useEncryption = true;
-    co_await rcloneCloudGate.authenticate(config);
+    co_await rcloneCloudGate.connectCloud(config);
     co_await rcloneCloudGate.setupEncryption(config, SecureString("password"));
     // Try upload a file and then read it back
     fs::create_directories(StandardPaths::getTempPath() / config.cloudPath);

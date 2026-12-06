@@ -7,10 +7,11 @@
 using namespace synqueen::utils;
 
 namespace synqueen::cloud {
+
 corral::Task<void> RcloneCloudGate::shutdown() { return rcloneRpc.shutdown(); }
 
 corral::Task<void>
-RcloneCloudGate::authenticate(const CloudDestinationConfig &config) {
+RcloneCloudGate::connectCloud(const CloudDestinationConfig &config) {
   json::Document d;
   RcloneProtocol::createInitRemoteCommand(getRcloneFolderConfig(config),
                                           unencryptedRemoteName(config.id), d);
@@ -23,7 +24,7 @@ RcloneCloudGate::authenticate(const CloudDestinationConfig &config) {
 }
 
 corral::Task<void>
-RcloneCloudGate::tearDown(const CloudDestinationConfig &config) {
+RcloneCloudGate::disconnectCloud(const CloudDestinationConfig &config) {
   return corral::Task<void>();
 }
 

@@ -31,17 +31,18 @@ public:
 
   // IUiGateProvider interface
   virtual IUiGateProvider::ListFolders listFolders() const override;
-  virtual corral::Task<void> addFolder(Folder folder) override;
+  virtual corral::Task<void> addFolder(std::filesystem::path path) override;
   virtual corral::Task<void> removeFolder(std::filesystem::path path) override;
 
-private:
-  void saveSettings();
-  // These two functions are called from `run` after the nursery has been
-  // started
-  void initAsync(corral::Nursery &nursery);
-  void loadFoldersAsync(corral::Nursery &nursery);
-  uv_async_t *createAsyncEvent(uv_loop_t &loop, uv_async_cb callback);
-  static std::filesystem::path getFolderDataPath(const std::string &folderId);
+  virtual corral::Task<void>
+  connectCloud(cloud::CloudType type, std::filesystem::path cloudPath) override;
+  virtual corral::Task<void> discardCloud() override;
+  virtual corral::Task<ExistentCloud> checkCloudUsed() override;
+  virtual corral::Task<bool>
+  tryDecryptCloud(utils::SecureString &&password) override;
+  virtual corral::Task<void> setupCloudStructure() override;
+  virtual corral::Task<void>
+  stageCloudForFolder(std::filesystem::path path) override;
 
 private:
   struct FolderStruct {
@@ -50,6 +51,24 @@ private:
     FolderManagerPtr folderManager;
     std::list<cloud::CloudDestinationPtr> cloudDestinations;
   };
+
+  void saveSettings();
+  // These two functions are called from `run` after the nursery has been
+  // started
+  void initAsync(corral::Nursery &nursery);
+  void loadFoldersAsync(corral::Nursery &nursery);
+  uv_async_t *createAsyncEvent(uv_loop_t &loop, uv_async_cb callback);
+
+  synqueen::cloud::CloudDestinationConfigPtr
+  makeCloudDestinationConfig(cloud::CloudType type,
+                             std::filesystem::path cloudPath);
+  corral::Task<void> tearDownTempCloud();
+
+  FolderStruct &folderByPath(const std::filesystem::path &path);
+  static std::filesystem::path getFolderDataPath(const std::string &folderId);
+  static std::filesystem::path normalizePath(const std::filesystem::path &path);
+
+private:
   Settings settings;
   std::function<void(const Settings &)> saveSettingsFunc;
   uv_loop_t &loop;
@@ -65,6 +84,9 @@ private:
   SharedAsyncPtr checkRemoteEvent;
 
   corral::Nursery *nursery = nullptr;
+
+  // The config is being configured from UI
+  synqueen::cloud::CloudDestinationConfigPtr tempCloudDestinationConfig;
 };
 
 } // namespace synqueen
