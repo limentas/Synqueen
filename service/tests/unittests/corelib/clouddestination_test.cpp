@@ -45,6 +45,13 @@ public:
   MOCK_METHOD(corral::Task<FileDetailsByFileName>, listFiles,
               (const CloudDestinationConfig &, std::list<std::string>),
               (override));
+  MOCK_METHOD(corral::Task<std::string>, readFile,
+              (const CloudDestinationConfig &, const std::string &),
+              (override));
+  MOCK_METHOD(corral::Task<void>, writeFile,
+              (const CloudDestinationConfig &, const std::filesystem::path &,
+               const std::string_view &),
+              (override));
   MOCK_METHOD(corral::Task<void>, uploadFiles,
               (const CloudDestinationConfig &,
                const std::list<std::filesystem::path> &),

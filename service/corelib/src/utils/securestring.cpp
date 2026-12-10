@@ -1,5 +1,8 @@
 #include "utils/securestring.hpp"
 
+#include "utils/exceptions.hpp"
+#include "utils/uvheader.hpp"
+
 namespace synqueen::utils {
 
 SecureString::SecureString(const char *str) {
@@ -31,6 +34,14 @@ SecureString::SecureString(SecureString &&other) {
   other.buf = nullptr;
 }
 
+SecureString::SecureString(std::string &&str) {
+  sz = str.size();
+  buf = new char[sz];
+  std::memcpy(buf, str.data(), sz);
+  str.replace(0, sz, sz, '\0');
+  str.clear();
+}
+
 SecureString::~SecureString() { clear(); }
 
 void SecureString::resize(size_t s) {
@@ -53,6 +64,50 @@ void SecureString::clear() {
   delete[] buf;
   buf = nullptr;
   sz = 0;
+}
+
+SecureString &SecureString::operator=(const SecureString &other) {
+  if (this == &other)
+    return *this;
+  clear();
+  if (other.buf != nullptr) {
+    sz = other.sz;
+    buf = new char[sz];
+    std::memcpy(buf, other.buf, sz);
+  }
+  return *this;
+}
+
+SecureString &SecureString::operator=(SecureString &&other) {
+  if (this == &other)
+    return *this;
+  clear();
+  sz = other.sz;
+  buf = other.buf;
+  other.sz = 0;
+  other.buf = nullptr;
+  return *this;
+}
+
+void SecureString::generateRandom(size_t length) {
+  clear();
+  uv_random_t rng;
+  SecureString bytesString;
+  bytesString.resize(length);
+  auto result = uv_random(nullptr, &rng, bytesString.buf, length, 0, nullptr);
+  if (result != 0) {
+    throw SqException("Failed to generate random bytes");
+  }
+
+  // Now let's convert the random bytes to hex string representation
+  sz = length * 2;
+  buf = new char[sz];
+  static const auto hexChars = "0123456789abcdef";
+  for (auto i = 0; i < length; ++i) {
+    unsigned char c = static_cast<unsigned char>(bytesString.buf[i]);
+    buf[i * 2] = hexChars[(c >> 4) & 0xF];
+    buf[i * 2 + 1] = hexChars[c & 0xF];
+  }
 }
 
 } // namespace synqueen::utils

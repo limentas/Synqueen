@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <string>
 
 namespace synqueen::utils {
 
@@ -10,6 +11,7 @@ public:
   explicit SecureString(const char *str);
   SecureString(const SecureString &other);
   SecureString(SecureString &&other);
+  SecureString(std::string &&str);
   ~SecureString();
 
   void resize(size_t s);
@@ -18,8 +20,10 @@ public:
   inline size_t size() const { return sz; }
   inline const char *data() const { return buf; }
 
-  SecureString &operator=(const SecureString &other) = delete;
-  SecureString &operator=(SecureString &&other) = delete;
+  SecureString &operator=(const SecureString &other);
+  SecureString &operator=(SecureString &&other);
+
+  void generateRandom(size_t length);
 
 private:
   size_t sz = 0;

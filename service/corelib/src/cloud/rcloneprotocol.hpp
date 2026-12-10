@@ -40,6 +40,17 @@ public:
                                      const std::string &remoteName,
                                      json::Document &document);
 
+  static void createReadFileCommand(const RcloneFolderConfig &config,
+                                    const std::string &remoteName,
+                                    const std::string &fileName,
+                                    json::Document &document);
+
+  static void createWriteFileCommand(const RcloneFolderConfig &config,
+                                     const std::string &remoteName,
+                                     const std::filesystem::path &filePath,
+                                     const std::string_view &content,
+                                     json::Document &document);
+
   static void createUploadFileCommand(
       const RcloneFolderConfig &config, const std::string &remoteName,
       const std::filesystem::path &localFilePath, json::Document &document);

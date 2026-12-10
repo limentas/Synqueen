@@ -8,6 +8,8 @@ using namespace synqueen::utils;
 
 namespace synqueen::cloud {
 
+const char *RcloneCloudGate::encryptionFileName = ".ENC";
+
 corral::Task<void> RcloneCloudGate::shutdown() { return rcloneRpc.shutdown(); }
 
 corral::Task<void>
@@ -60,16 +62,37 @@ RcloneCloudGate::doesFolderExist(const CloudDestinationConfig &config) {
 corral::Task<void>
 RcloneCloudGate::setupEncryption(const CloudDestinationConfig &config,
                                  synqueen::utils::SecureString &&password) {
+  const auto &rcloneConfig = getRcloneFolderConfig(config);
   json::Document d;
-  // TODO: generate password2 securely instead of using a fixed value
+  SecureString password2;
+  auto initPassword2 = false;
+  RcloneFolderConfig noEncryptionConfig(rcloneConfig);
+  noEncryptionConfig.useEncryption = false;
+
+  // password2 is actually a salt, so we generate it randomly and store on the
+  // remote
+  try {
+    password2 = SecureString(
+        std::move(co_await readFile(noEncryptionConfig, encryptionFileName)));
+  } catch (const SqException &) {
+    initPassword2 = true;
+  }
+
+  if (initPassword2) {
+    password2.generateRandom(32);
+    co_await writeFile(noEncryptionConfig, encryptionFileName,
+                       std::string_view(password2.data(), password2.size()));
+  }
+
   RcloneProtocol::createCreateCryptCommand(
-      getRcloneFolderConfig(config), encryptedRemoteName(config.id),
+      rcloneConfig, encryptedRemoteName(config.id),
       unencryptedRemoteName(config.id), std::move(password),
-      std::move(SecureString("password2")), d);
+      std::move(password2), d);
   auto result = co_await rcloneRpc.runCommand("config/create", std::move(d));
   if (!result.error.empty()) {
     throw SqException("Failed to setup encryption: " + result.error);
   }
+
   co_return;
 }
 
@@ -130,6 +153,41 @@ RcloneCloudGate::listFiles(const CloudDestinationConfig &config,
                                     : 0};
   }
   co_return fileDetails;
+}
+
+corral::Task<std::string>
+RcloneCloudGate::readFile(const CloudDestinationConfig &config,
+                          const std::string &fileName) {
+  json::Document d;
+  const auto &rcloneConfig = getRcloneFolderConfig(config);
+  RcloneProtocol::createReadFileCommand(rcloneConfig, remoteName(rcloneConfig),
+                                        fileName, d);
+  auto result =
+      co_await rcloneRpc.runCommand("operations/getfile", std::move(d));
+  if (!result.error.empty()) {
+    throw SqException("Failed to read file: " + result.error);
+  }
+  if (!result.output->HasMember("result") ||
+      !result.output->GetObj()["result"].IsString()) {
+    throw SqException("Could not find 'result' in rclone RPC output");
+  }
+  co_return result.output->GetObj()["result"].GetString();
+}
+
+corral::Task<void>
+RcloneCloudGate::writeFile(const CloudDestinationConfig &config,
+                           const std::filesystem::path &filePath,
+                           const std::string_view &content) {
+  json::Document d;
+  const auto &rcloneConfig = getRcloneFolderConfig(config);
+  RcloneProtocol::createWriteFileCommand(rcloneConfig, remoteName(rcloneConfig),
+                                         filePath, content, d);
+  auto result =
+      co_await rcloneRpc.runCommand("operations/uploadfile", std::move(d));
+  if (!result.error.empty()) {
+    throw SqException("Failed to write file: " + result.error);
+  }
+  co_return;
 }
 
 corral::Task<void>

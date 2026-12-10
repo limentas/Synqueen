@@ -169,6 +169,24 @@ corral::Task<void> RcloneRpc::tryInitRclone() {
                                 result.error);
   }
   SPDLOG_DEBUG("Rclone config encryption set successfully");
+
+#if 0
+  {
+    json::Document input;
+    input.SetObject();
+
+    json::Value main(json::kObjectType);
+    main.AddMember("LogLevel", "DEBUG", input.GetAllocator());
+    input.AddMember("main", main, input.GetAllocator());
+
+    result = co_await runCommand("options/set", std::move(input));
+    if (!result.error.empty()) {
+      throw synqueen::SqException("Failed to get rclone options info: " +
+                                  result.error);
+    }
+  }
+#endif
+
   co_return;
 }
 
@@ -299,8 +317,8 @@ RcloneRpc::checkCommandStatus(long long jobId) {
       throw SqException("rclone RPC output missing 'output' field");
     }
     CommandResult result;
-    // We need to copy the output to not get it destroyed when the document goes
-    // out of scope
+    // We need to copy the output to not get it destroyed when the document
+    // goes out of scope
     result.output = std::make_shared<
         json::GenericValue<json::UTF8<>, json::CrtAllocator>>();
     json::CrtAllocator crt;

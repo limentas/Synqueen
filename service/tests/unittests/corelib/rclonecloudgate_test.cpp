@@ -239,6 +239,73 @@ TEST_F(RcloneCloudGateTest, ListFiles) {
   });
 }
 
+TEST_F(RcloneCloudGateTest, ReadFile) {
+  auto l = new uv_loop_t();
+  auto result = uv_loop_init(l);
+  EXPECT_EQ(result, 0);
+  auto loop = LoopPtr(l, deleteLoop);
+  uv_chdir(StandardPaths::getTempPath().string().c_str());
+  SQ_DEFER(uv_chdir("/"));
+  corral::run(*loop, [&loop]() -> corral::Task<void> {
+    ContinuationScheduler::initialize(*loop);
+    RcloneCloudGate rcloneCloudGate(*loop);
+    RcloneFolderConfig config("id", StandardPaths::getTempPath());
+    config.cloudType = CloudType::Local;
+    config.cloudPath = fs::path("synqueen") / "id";
+    co_await rcloneCloudGate.connectCloud(config);
+    co_await rcloneCloudGate.initFolder(config);
+
+    auto testFilePath = StandardPaths::getTempPath() / "test.patch";
+    std::ofstream(testFilePath) << "test content";
+
+    co_await rcloneCloudGate.uploadFiles(config, {testFilePath});
+    auto content = co_await rcloneCloudGate.readFile(config, "test.patch");
+    EXPECT_EQ(content, readAll(testFilePath));
+
+    // Try reading a non-existent file
+    EXPECT_THROW(
+        {
+          auto content =
+              co_await rcloneCloudGate.readFile(config, "nonexistent.patch");
+          (void)content;
+        },
+        SqException);
+
+    co_await rcloneCloudGate.shutdown();
+    co_return;
+  });
+}
+
+TEST_F(RcloneCloudGateTest, WriteFile) {
+  auto l = new uv_loop_t();
+  auto result = uv_loop_init(l);
+  EXPECT_EQ(result, 0);
+  auto loop = LoopPtr(l, deleteLoop);
+  uv_chdir(StandardPaths::getTempPath().string().c_str());
+  SQ_DEFER(uv_chdir("/"));
+  corral::run(*loop, [&loop]() -> corral::Task<void> {
+    ContinuationScheduler::initialize(*loop);
+    RcloneCloudGate rcloneCloudGate(*loop);
+    RcloneFolderConfig config("id", StandardPaths::getTempPath());
+    config.cloudType = CloudType::Local;
+    config.cloudPath = fs::path("synqueen") / "id";
+    co_await rcloneCloudGate.connectCloud(config);
+    co_await rcloneCloudGate.initFolder(config);
+
+    auto testFilePath = StandardPaths::getTempPath() / "test_write.patch";
+    std::ofstream(testFilePath) << "test write content";
+
+    co_await rcloneCloudGate.writeFile(config, testFilePath.filename(),
+                                       "test write content");
+    auto content =
+        co_await rcloneCloudGate.readFile(config, "test_write.patch");
+    EXPECT_EQ(content, readAll(testFilePath));
+
+    co_await rcloneCloudGate.shutdown();
+    co_return;
+  });
+}
+
 TEST_F(RcloneCloudGateTest, UploadFiles) {
   auto l = new uv_loop_t();
   auto result = uv_loop_init(l);
@@ -361,7 +428,7 @@ TEST_F(RcloneCloudGateTest, DownloadFiles) {
     EXPECT_EQ(readAll(StandardPaths::getTempPath() / "another_test2.patch"),
               readAll(testFilePath2));
 
-    // Test error pathes
+    // Test error paths
     // requesting a non-existent remote file
     EXPECT_THROW(
         {
@@ -443,8 +510,23 @@ TEST_F(RcloneCloudGateTest, SetupEncryption) {
                                            downloadFolderPath);
     auto downloadedFilePath = downloadFolderPath / "test.patch";
     EXPECT_TRUE(fs::exists(downloadedFilePath));
-    auto downloadedContent = readAll(downloadedFilePath);
-    EXPECT_EQ(downloadedContent, readAll(originFilePath));
+    EXPECT_EQ(readAll(downloadedFilePath), readAll(originFilePath));
+
+    // Let's try to setup another remote pointed to the same folder. It should
+    // correctly take password2
+    RcloneFolderConfig config2("id2", StandardPaths::getTempPath());
+    config2.cloudType = CloudType::Local;
+    config2.cloudPath = fs::path("synqueen") / "id";
+    config2.useEncryption = true;
+    co_await rcloneCloudGate.connectCloud(config2);
+    co_await rcloneCloudGate.setupEncryption(config2, SecureString("password"));
+
+    fs::remove(downloadedFilePath);
+    EXPECT_FALSE(fs::exists(downloadedFilePath));
+    co_await rcloneCloudGate.downloadFiles(config2, {"test.patch"},
+                                           downloadFolderPath);
+    EXPECT_TRUE(fs::exists(downloadedFilePath));
+    EXPECT_EQ(readAll(downloadedFilePath), readAll(originFilePath));
 
     co_await rcloneCloudGate.shutdown();
     co_return;

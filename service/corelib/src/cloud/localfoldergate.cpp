@@ -3,6 +3,9 @@
 #include "utils/exceptions.hpp"
 #include "utils/logger.hpp"
 
+#include <fstream>
+#include <sstream>
+
 namespace chrono = std::chrono;
 namespace fs = std::filesystem;
 
@@ -47,9 +50,10 @@ LocalFolderGate::doesFolderExist(const CloudDestinationConfig &config) {
   }
 }
 
-corral::Task<void>
-LocalFolderGate::setupEncryption(const CloudDestinationConfig &config,
-                                 synqueen::utils::SecureString &&password) {
+corral::Task<void> LocalFolderGate::setupEncryption(
+    const CloudDestinationConfig & /*config*/,
+    synqueen::utils::SecureString && /*password*/) {
+  // No encryption is implemented for local folders
   co_return;
 }
 
@@ -98,6 +102,49 @@ LocalFolderGate::listFiles(const CloudDestinationConfig &config,
     SPDLOG_ERROR("Failed to list patch files in local folder: {}", e.what());
     throw SqException("Failed to list patch files in local folder: " +
                       std::string(e.what()));
+  }
+}
+
+corral::Task<std::string>
+LocalFolderGate::readFile(const CloudDestinationConfig &config,
+                          const std::string &fileName) {
+  SPDLOG_INFO("Reading patch file from local folder: {}",
+              (config.cloudPath / fileName).string());
+  try {
+    std::ifstream file(config.cloudPath / fileName, std::ios::binary);
+    if (!file.is_open()) {
+      throw SqException("Failed to open patch file: " + fileName);
+    }
+    std::ostringstream contents;
+    contents << file.rdbuf();
+    return corral::just(contents.str());
+  } catch (const std::exception &e) {
+    SPDLOG_ERROR("Failed to read patch file {} from local folder: {}", fileName,
+                 e.what());
+    throw SqException("Failed to read patch file " + fileName +
+                      " from local folder: " + std::string(e.what()));
+  }
+}
+
+corral::Task<void>
+LocalFolderGate::writeFile(const CloudDestinationConfig &config,
+                           const std::filesystem::path &filePath,
+                           const std::string_view &content) {
+  SPDLOG_INFO("Writing patch file to local folder: {}",
+              (config.cloudPath / filePath).string());
+  try {
+    std::ofstream file(config.cloudPath / filePath, std::ios::binary);
+    if (!file.is_open()) {
+      throw SqException("Failed to open patch file for writing: " +
+                        filePath.string());
+    }
+    file.write(content.data(), static_cast<std::streamsize>(content.size()));
+    return corral::noop();
+  } catch (const std::exception &e) {
+    SPDLOG_ERROR("Failed to write patch file {} to local folder: {}",
+                 filePath.string(), e.what());
+    throw SqException("Failed to write patch file " + filePath.string() +
+                      " to local folder: " + std::string(e.what()));
   }
 }
 

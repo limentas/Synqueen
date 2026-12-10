@@ -174,11 +174,20 @@ corral::Task<void> Synchronizer::discardCloud() {
 }
 
 corral::Task<IUiGateProvider::ExistentCloud> Synchronizer::checkCloudUsed() {
+  if (tempCloudDestinationConfig == nullptr) {
+    throw SqException("No temporary cloud destination configured");
+  }
   co_return IUiGateProvider::ExistentCloud{};
 }
 
 corral::Task<bool>
 Synchronizer::tryDecryptCloud(utils::SecureString &&password) {
+  if (tempCloudDestinationConfig == nullptr) {
+    throw SqException("No temporary cloud destination configured");
+  }
+  co_await cloudGate->setupEncryption(*tempCloudDestinationConfig,
+                                      std::move(password));
+  // TODO: implement the check
   co_return false;
 }
 
@@ -186,7 +195,7 @@ corral::Task<void> Synchronizer::setupCloudStructure() { co_return; }
 
 corral::Task<void>
 Synchronizer::stageCloudForFolder(std::filesystem::path path) {
-  if (!tempCloudDestinationConfig) {
+  if (tempCloudDestinationConfig == nullptr) {
     throw SqException("No temporary cloud destination configured");
   }
   auto &folder = folderByPath(path);

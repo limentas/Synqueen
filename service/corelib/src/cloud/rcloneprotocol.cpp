@@ -1,5 +1,8 @@
 #include "rcloneprotocol.hpp"
 
+#include <format>
+#include <fstream>
+
 namespace fs = std::filesystem;
 
 namespace synqueen::cloud {
@@ -145,6 +148,60 @@ void RcloneProtocol::createListFilesCommand(const RcloneFolderConfig &config,
   opt.AddMember("noMimeType", true, document.GetAllocator());
   opt.AddMember("metadata", true, document.GetAllocator());
   root.AddMember("opt", opt, document.GetAllocator());
+}
+
+void RcloneProtocol::createReadFileCommand(const RcloneFolderConfig &config,
+                                           const std::string &remoteName,
+                                           const std::string &fileName,
+                                           json::Document &document) {
+  auto &root = document.SetObject();
+  auto fs = remoteName + ":";
+  root.AddMember(
+      "fs",
+      json::Value().SetString(fs.c_str(), fs.size(), document.GetAllocator()),
+      document.GetAllocator());
+  auto path = (config.cloudPath / fileName).generic_string();
+  root.AddMember("remote",
+                 json::Value().SetString(path.c_str(), path.size(),
+                                         document.GetAllocator()),
+                 document.GetAllocator());
+}
+
+void RcloneProtocol::createWriteFileCommand(
+    const RcloneFolderConfig &config, const std::string &remoteName,
+    const std::filesystem::path &filePath, const std::string_view &content,
+    json::Document &document) {
+  auto &root = document.SetObject();
+  auto fs = remoteName + ":";
+  root.AddMember(
+      "fs",
+      json::Value().SetString(fs.c_str(), fs.size(), document.GetAllocator()),
+      document.GetAllocator());
+  auto path = (config.cloudPath / filePath.parent_path()).generic_string();
+  root.AddMember("remote",
+                 json::Value().SetString(path.c_str(), path.size(),
+                                         document.GetAllocator()),
+                 document.GetAllocator());
+  const auto multiPartRequestHeader =
+      "POST / HTTP/1.1\r\n"
+      "Content-Type: multipart/form-data; boundary=\"X-BOUNDARY-X\"\r\n"
+      "Content-Length: {}\r\n"
+      "\r\n";
+
+  const auto mutliPartRequestBody =
+      "--X-BOUNDARY-X\r\n"
+      "Content-Disposition: form-data; name=\"file\"; filename=\"{}\"\r\n"
+      "Content-Type: application/octet-stream\r\n"
+      "\r\n"
+      "{}\r\n"
+      "--X-BOUNDARY-X--\r\n";
+  auto body = std::format(mutliPartRequestBody,
+                          filePath.filename().generic_string(), content);
+  auto request = std::format(multiPartRequestHeader, body.size()) + body;
+  root.AddMember("_request",
+                 json::Value().SetString(request.c_str(), request.size(),
+                                         document.GetAllocator()),
+                 document.GetAllocator());
 }
 
 void RcloneProtocol::createUploadFileCommand(const RcloneFolderConfig &config,

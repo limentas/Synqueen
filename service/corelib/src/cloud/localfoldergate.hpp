@@ -49,6 +49,15 @@ public:
   listFiles(const CloudDestinationConfig &config,
             std::list<std::string> extensions) override;
 
+  virtual corral::Task<std::string>
+  readFile(const CloudDestinationConfig &config,
+           const std::string &fileName) override;
+
+  virtual corral::Task<void>
+  writeFile(const CloudDestinationConfig &config,
+            const std::filesystem::path &filePath,
+            const std::string_view &content) override;
+
   virtual corral::Task<void>
   uploadFiles(const CloudDestinationConfig &config,
               const std::list<std::filesystem::path> &files) override;

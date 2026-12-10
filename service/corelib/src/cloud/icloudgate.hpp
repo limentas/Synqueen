@@ -3,6 +3,7 @@
 #include <filesystem>
 #include <list>
 #include <string>
+#include <string_view>
 
 #include "cloud/cloudtypes.hpp"
 #include "utils/corralheader.hpp"
@@ -46,6 +47,16 @@ public:
   virtual corral::Task<FileDetailsByFileName>
   listFiles(const CloudDestinationConfig &config,
             std::list<std::string> extensions) = 0;
+
+  // Reads the content of a file from the cloud destination
+  virtual corral::Task<std::string>
+  readFile(const CloudDestinationConfig &config,
+           const std::string &fileName) = 0;
+
+  // Writes the content of a file to the cloud destination
+  virtual corral::Task<void> writeFile(const CloudDestinationConfig &config,
+                                       const std::filesystem::path &filePath,
+                                       const std::string_view &content) = 0;
 
   virtual corral::Task<void>
   uploadFiles(const CloudDestinationConfig &config,
