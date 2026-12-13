@@ -202,7 +202,14 @@ Synchronizer::tryDecryptCloud(utils::SecureString &&password) {
   co_return true;
 }
 
-corral::Task<void> Synchronizer::setupCloudStructure() { co_return; }
+corral::Task<void>
+Synchronizer::setupCloudStructure(std::optional<utils::SecureString> password) {
+  if (tempCloudDestinationConfig == nullptr) {
+    throw SqException("No temporary cloud destination configured");
+  }
+
+  co_await cloudGate->createFolder(*tempCloudDestinationConfig, password);
+}
 
 corral::Task<void>
 Synchronizer::stageCloudForFolder(std::filesystem::path path) {

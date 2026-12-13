@@ -30,12 +30,16 @@ void cleanupAppFolders() {
 }
 
 int filesInFolder(const std::filesystem::path &folderPath,
-                  const std::list<std::string> &excluding) {
+                  const std::list<std::string> &exclude_prefixes) {
   return std::count_if(
       fs::directory_iterator(folderPath), fs::directory_iterator{},
-      [&excluding](const fs::directory_entry &entry) {
-        return excluding.end() == std::find(excluding.begin(), excluding.end(),
-                                            entry.path().filename().string());
+      [&exclude_prefixes](const fs::directory_entry &entry) {
+        return exclude_prefixes.end() ==
+               std::find_if(exclude_prefixes.begin(), exclude_prefixes.end(),
+                            [&entry](const std::string &prefix) {
+                              return entry.path().filename().string().rfind(
+                                         prefix, 0) == 0;
+                            });
       });
 }
 

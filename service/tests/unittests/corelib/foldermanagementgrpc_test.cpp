@@ -24,7 +24,8 @@ public:
               (), (override));
   MOCK_METHOD(corral::Task<bool>, tryDecryptCloud,
               (utils::SecureString && password), (override));
-  MOCK_METHOD(corral::Task<void>, setupCloudStructure, (), (override));
+  MOCK_METHOD(corral::Task<void>, setupCloudStructure,
+              (std::optional<utils::SecureString>), (override));
   MOCK_METHOD(corral::Task<void>, stageCloudForFolder,
               (std::filesystem::path path), (override));
 };

@@ -56,7 +56,8 @@ public:
   // Sets up the necessary structure in the cloud for the given configuration
   // Works with the previously established temporary cloud connection via
   // connectCloud()
-  virtual corral::Task<void> setupCloudStructure() = 0;
+  virtual corral::Task<void>
+  setupCloudStructure(std::optional<utils::SecureString> password) = 0;
 
   // Stages the cloud configuration for the specified folder, making it ready
   // for synchronization. Works with the previously established temporary cloud

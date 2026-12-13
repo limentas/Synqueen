@@ -39,7 +39,8 @@ public:
   virtual corral::Task<ExistentSubfolders> checkCloudUsed() override;
   virtual corral::Task<bool>
   tryDecryptCloud(utils::SecureString &&password) override;
-  virtual corral::Task<void> setupCloudStructure() override;
+  virtual corral::Task<void>
+  setupCloudStructure(std::optional<utils::SecureString> password) override;
   virtual corral::Task<void>
   stageCloudForFolder(std::filesystem::path path) override;
 
