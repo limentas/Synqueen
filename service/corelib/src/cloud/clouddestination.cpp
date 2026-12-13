@@ -27,7 +27,7 @@ void CloudDestination::synchronize() {
   nursery.start([this]() -> corral::Task<void> {
     try {
       const auto cloudPatches =
-          co_await cloudGate.listFiles(*config, {".patch"});
+          co_await cloudGate.listFiles(*config, true, false, {".patch"});
       const auto &patchesToApply = patchStorage.listPatchesToApply();
       const auto &appliedPatches = patchStorage.listAppliedPatches();
       const auto &outgoingPatches = patchStorage.listOutgoingPatches();
@@ -61,7 +61,7 @@ void CloudDestination::synchronize() {
         SPDLOG_INFO("Uploading {} patches to cloud", patchesToUpload.size());
         co_await cloudGate.uploadFiles(*config, patchesToUpload);
       }
-    } catch (const std::exception &e) {
+    } catch (const SqException &e) {
       SPDLOG_ERROR("Failed to synchronize cloud destination: {}", e.what());
     }
 

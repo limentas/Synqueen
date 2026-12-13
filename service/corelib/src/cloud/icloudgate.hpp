@@ -26,37 +26,26 @@ public:
   virtual corral::Task<void>
   disconnectCloud(const CloudDestinationConfig &config) = 0;
 
-  // Checks if a file exists in the cloud destination
-  virtual corral::Task<bool> doesFileExist(const CloudDestinationConfig &config,
-                                           const std::string &fileName) = 0;
-
-  // Checks if a subfolder exists in the cloud destination
+  // Checks if the cloud destination is encrypted
   virtual corral::Task<bool>
-  doesFolderExist(const CloudDestinationConfig &config) = 0;
+  isDestinationEncrypted(const CloudDestinationConfig &config) = 0;
 
-  // Sets up encryption for the cloud destination
+  // Creates the subfolder and all necessary files inside, setups encryption if
+  // a password is provided
   virtual corral::Task<void>
-  setupEncryption(const CloudDestinationConfig &config,
-                  synqueen::utils::SecureString &&password) = 0;
+  createFolder(const CloudDestinationConfig &config,
+               std::optional<synqueen::utils::SecureString> password) = 0;
 
-  // Creates the subfolder and all necessary files inside
+  // Uses an existing encryption setup for the cloud destination. Doesn't modify
+  // the encryption configuration
   virtual corral::Task<void>
-  initFolder(const CloudDestinationConfig &config) = 0;
+  useExistentEncryption(const CloudDestinationConfig &config,
+                        synqueen::utils::SecureString &&password) = 0;
 
-  // Lists all files in the cloud destination subfolder
+  // Lists all files/folders in the cloud destination subfolder
   virtual corral::Task<FileDetailsByFileName>
-  listFiles(const CloudDestinationConfig &config,
-            std::list<std::string> extensions) = 0;
-
-  // Reads the content of a file from the cloud destination
-  virtual corral::Task<std::string>
-  readFile(const CloudDestinationConfig &config,
-           const std::string &fileName) = 0;
-
-  // Writes the content of a file to the cloud destination
-  virtual corral::Task<void> writeFile(const CloudDestinationConfig &config,
-                                       const std::filesystem::path &filePath,
-                                       const std::string_view &content) = 0;
+  listFiles(const CloudDestinationConfig &config, bool listFiles,
+            bool listFolders, std::list<std::string> includeSuffixes) = 0;
 
   virtual corral::Task<void>
   uploadFiles(const CloudDestinationConfig &config,

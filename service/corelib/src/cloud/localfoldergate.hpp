@@ -16,6 +16,10 @@ public:
   virtual CloudGateType gateType() const override {
     return CloudGateType::LocalFolder;
   }
+
+  virtual CloudDestinationConfigUPtr clone() const override {
+    return std::make_unique<LocalFolderConfig>(*this);
+  }
 };
 
 class LocalFolderGate : public ICloudGate {
@@ -32,31 +36,19 @@ public:
   disconnectCloud(const CloudDestinationConfig &config) override;
 
   virtual corral::Task<bool>
-  doesFileExist(const CloudDestinationConfig &config,
-                const std::string &fileName) override;
-
-  virtual corral::Task<bool>
-  doesFolderExist(const CloudDestinationConfig &config) override;
+  isDestinationEncrypted(const CloudDestinationConfig &config) override;
 
   virtual corral::Task<void>
-  setupEncryption(const CloudDestinationConfig &config,
-                  synqueen::utils::SecureString &&password) override;
+  createFolder(const CloudDestinationConfig &config,
+               std::optional<synqueen::utils::SecureString> password) override;
 
   virtual corral::Task<void>
-  initFolder(const CloudDestinationConfig &config) override;
+  useExistentEncryption(const CloudDestinationConfig &config,
+                        synqueen::utils::SecureString &&password) override;
 
   virtual corral::Task<FileDetailsByFileName>
-  listFiles(const CloudDestinationConfig &config,
-            std::list<std::string> extensions) override;
-
-  virtual corral::Task<std::string>
-  readFile(const CloudDestinationConfig &config,
-           const std::string &fileName) override;
-
-  virtual corral::Task<void>
-  writeFile(const CloudDestinationConfig &config,
-            const std::filesystem::path &filePath,
-            const std::string_view &content) override;
+  listFiles(const CloudDestinationConfig &config, bool listFiles,
+            bool listFolders, std::list<std::string> extensions) override;
 
   virtual corral::Task<void>
   uploadFiles(const CloudDestinationConfig &config,

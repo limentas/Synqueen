@@ -107,6 +107,14 @@ TEST_F(SynchronizerTest, RemoveFolder) {
   GTEST_SKIP() << "Test not implemented yet.";
 }
 
+TEST_F(SynchronizerTest, ConnectCloud) {
+  GTEST_SKIP() << "Test not implemented yet.";
+}
+
+TEST_F(SynchronizerTest, TryDecryptCloud) {
+  GTEST_SKIP() << "Test not implemented yet.";
+}
+
 TEST_F(SynchronizerTest, PatchUploadAndDownload) {
   auto l = new uv_loop_t();
   auto r = uv_loop_init(l);

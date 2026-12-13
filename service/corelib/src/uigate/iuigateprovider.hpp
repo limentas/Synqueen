@@ -6,6 +6,7 @@
 
 #include <filesystem>
 #include <list>
+#include <string>
 
 namespace synqueen {
 
@@ -20,6 +21,7 @@ public:
   virtual ~IUiGateProvider() = default;
 
   virtual ListFolders listFolders() const = 0;
+
   virtual corral::Task<void> addFolder(std::filesystem::path path) = 0;
   virtual corral::Task<void> removeFolder(std::filesystem::path path) = 0;
 
@@ -33,14 +35,17 @@ public:
   // Discards the temporary cloud connection for the current configuration
   virtual corral::Task<void> discardCloud() = 0;
 
-  struct ExistentCloud {
-    bool used;
+  struct SubfolderStruct {
+    std::string name;
     bool encrypted;
   };
-  // Checks if the cloud configuration is already used and if it is encrypted
-  // Works with the previously established temporary cloud connection via
-  // connectCloud()
-  virtual corral::Task<ExistentCloud> checkCloudUsed() = 0;
+
+  typedef std::list<SubfolderStruct> ExistentSubfolders;
+
+  // Checks if the cloud configuration is already used and has configured
+  // subfolders. Works with the previously established temporary cloud
+  // connection via connectCloud()
+  virtual corral::Task<ExistentSubfolders> checkCloudUsed() = 0;
 
   // Attempts to decrypt the cloud configuration using the provided password
   // Works with the previously established temporary cloud connection via

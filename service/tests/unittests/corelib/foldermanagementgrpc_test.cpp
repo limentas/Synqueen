@@ -20,8 +20,8 @@ public:
               (cloud::CloudType type, std::filesystem::path cloudPath),
               (override));
   MOCK_METHOD(corral::Task<void>, discardCloud, (), (override));
-  MOCK_METHOD(corral::Task<IUiGateProvider::ExistentCloud>, checkCloudUsed, (),
-              (override));
+  MOCK_METHOD(corral::Task<IUiGateProvider::ExistentSubfolders>, checkCloudUsed,
+              (), (override));
   MOCK_METHOD(corral::Task<bool>, tryDecryptCloud,
               (utils::SecureString && password), (override));
   MOCK_METHOD(corral::Task<void>, setupCloudStructure, (), (override));

@@ -67,7 +67,7 @@ void FolderManager::synchronize() {
             ++nextOutgoingPatchIndex;
             lastOutgoingCommit = preparePatchResult.lastIncludedCommitHash;
           }
-        } catch (const std::exception &e) {
+        } catch (const SqException &e) {
           SPDLOG_ERROR("Exception while checking local state for folder {}: {}",
                        repoPath, e.what());
           co_return;
@@ -89,7 +89,7 @@ void FolderManager::synchronize() {
               patchStorage.stagePatchAsApplied(patchPath);
             }
           }
-        } catch (const std::exception &e) {
+        } catch (const SqException &e) {
           SPDLOG_ERROR("Exception while applying patches for folder {}: {}.\n"
                        "Stacktrace:\n{}",
                        repoPath, e.what(), std::stacktrace::current());

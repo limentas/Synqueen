@@ -31,26 +31,19 @@ public:
               (const CloudDestinationConfig &), (override));
   MOCK_METHOD(corral::Task<void>, disconnectCloud,
               (const CloudDestinationConfig &), (override));
-  MOCK_METHOD(corral::Task<bool>, doesFileExist,
-              (const CloudDestinationConfig &, const std::string &),
-              (override));
-  MOCK_METHOD(corral::Task<bool>, doesFolderExist,
+  MOCK_METHOD(corral::Task<bool>, isDestinationEncrypted,
               (const CloudDestinationConfig &), (override));
-  MOCK_METHOD(corral::Task<void>, setupEncryption,
+  MOCK_METHOD(corral::Task<void>, useExistentEncryption,
               (const CloudDestinationConfig &,
                synqueen::utils::SecureString &&),
               (override));
-  MOCK_METHOD(corral::Task<void>, initFolder, (const CloudDestinationConfig &),
+  MOCK_METHOD(corral::Task<void>, createFolder,
+              (const CloudDestinationConfig &,
+               std::optional<synqueen::utils::SecureString>),
               (override));
   MOCK_METHOD(corral::Task<FileDetailsByFileName>, listFiles,
-              (const CloudDestinationConfig &, std::list<std::string>),
-              (override));
-  MOCK_METHOD(corral::Task<std::string>, readFile,
-              (const CloudDestinationConfig &, const std::string &),
-              (override));
-  MOCK_METHOD(corral::Task<void>, writeFile,
-              (const CloudDestinationConfig &, const std::filesystem::path &,
-               const std::string_view &),
+              (const CloudDestinationConfig &, bool, bool,
+               std::list<std::string>),
               (override));
   MOCK_METHOD(corral::Task<void>, uploadFiles,
               (const CloudDestinationConfig &,
@@ -134,7 +127,7 @@ TEST_F(CloudDestinationTest, Synchronize) {
                           mockPatchStorage, n);
 
       TestNotifiableWaiter waiter(*loop);
-      EXPECT_CALL(mockGate, listFiles(_, _))
+      EXPECT_CALL(mockGate, listFiles(_, true, false, _))
           .Times(1)
           .WillOnce([]() -> corral::Task<FileDetailsByFileName> {
             return corral::just(FileDetailsByFileName{

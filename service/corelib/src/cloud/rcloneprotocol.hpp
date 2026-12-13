@@ -21,52 +21,55 @@ public:
                                       const std::string &remoteName,
                                       json::Document &document);
 
-  static void createCreateCryptCommand(
-      const RcloneFolderConfig &config, const std::string &encryptedRemoteName,
-      const std::string &unencryptedRemoteName,
-      synqueen::utils::SecureString &&password,
-      synqueen::utils::SecureString &&password2, json::Document &document);
+  static void
+  createCreateCryptCommand(const CloudDestinationConfig &config,
+                           const std::string &encryptedRemoteName,
+                           const std::string &unencryptedRemoteName,
+                           synqueen::utils::SecureString &&password,
+                           synqueen::utils::SecureString &&password2,
+                           json::Document &document);
 
-  static void createGetFileInfoCommand(const RcloneFolderConfig &config,
+  static void createGetFileInfoCommand(const CloudDestinationConfig &config,
                                        const std::string &remoteName,
                                        const std::string &subpath,
                                        json::Document &document);
 
-  static void createMakeFolderCommand(const RcloneFolderConfig &config,
+  static void createMakeFolderCommand(const CloudDestinationConfig &config,
                                       const std::string &remoteName,
                                       json::Document &document);
 
-  static void createListFilesCommand(const RcloneFolderConfig &config,
+  static void createListFilesCommand(const CloudDestinationConfig &config,
                                      const std::string &remoteName,
+                                     bool listFiles, bool listFolders,
                                      json::Document &document);
 
-  static void createReadFileCommand(const RcloneFolderConfig &config,
+  static void createReadFileCommand(const CloudDestinationConfig &config,
                                     const std::string &remoteName,
                                     const std::string &fileName,
                                     json::Document &document);
 
-  static void createWriteFileCommand(const RcloneFolderConfig &config,
+  static void createWriteFileCommand(const CloudDestinationConfig &config,
                                      const std::string &remoteName,
                                      const std::filesystem::path &filePath,
                                      const std::string_view &content,
                                      json::Document &document);
 
   static void createUploadFileCommand(
-      const RcloneFolderConfig &config, const std::string &remoteName,
+      const CloudDestinationConfig &config, const std::string &remoteName,
       const std::filesystem::path &localFilePath, json::Document &document);
 
   static void createDownloadFileCommand(
-      const RcloneFolderConfig &config, const std::string &remoteName,
+      const CloudDestinationConfig &config, const std::string &remoteName,
       const std::string &file, const std::filesystem::path &destination,
       json::Document &document);
 
 private:
   RcloneProtocol() = default;
 
-  static void createGDriveRemoteCommand(const RcloneFolderConfig &config,
+  static void createGDriveRemoteCommand(const CloudDestinationConfig &config,
                                         const std::string &remoteName,
                                         json::Document &document);
-  static void createLocalRemoteCommand(const RcloneFolderConfig &config,
+  static void createLocalRemoteCommand(const CloudDestinationConfig &config,
                                        const std::string &remoteName,
                                        json::Document &document);
 };

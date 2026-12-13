@@ -58,6 +58,12 @@ public:
   explicit SqUnknownError(const std::string &message) : SqException(message) {}
 };
 
+class SqInvalidPassword : public SqException {
+public:
+  explicit SqInvalidPassword(const std::string &message)
+      : SqException(message) {}
+};
+
 } // namespace synqueen
 
 template <>

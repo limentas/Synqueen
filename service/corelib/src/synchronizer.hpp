@@ -13,7 +13,6 @@
 #include "watchers/timerwatcher.hpp"
 
 #include <functional>
-#include <vector>
 
 namespace synqueen {
 
@@ -37,7 +36,7 @@ public:
   virtual corral::Task<void>
   connectCloud(cloud::CloudType type, std::filesystem::path cloudPath) override;
   virtual corral::Task<void> discardCloud() override;
-  virtual corral::Task<ExistentCloud> checkCloudUsed() override;
+  virtual corral::Task<ExistentSubfolders> checkCloudUsed() override;
   virtual corral::Task<bool>
   tryDecryptCloud(utils::SecureString &&password) override;
   virtual corral::Task<void> setupCloudStructure() override;

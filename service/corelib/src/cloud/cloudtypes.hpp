@@ -10,6 +10,9 @@ namespace synqueen::cloud {
 
 enum class CloudGateType { LocalFolder, Rclone };
 
+class CloudDestinationConfig;
+using CloudDestinationConfigUPtr = std::unique_ptr<CloudDestinationConfig>;
+
 class CloudDestinationConfig {
 public:
   CloudDestinationConfig(std::string id, std::filesystem::path cloudPath)
@@ -17,6 +20,8 @@ public:
   virtual ~CloudDestinationConfig() = default;
 
   virtual CloudGateType gateType() const = 0;
+
+  virtual CloudDestinationConfigUPtr clone() const = 0;
 
   // Unique identifier for the cloud destination
   std::string id;
@@ -31,6 +36,7 @@ enum class CloudType { Unspecified, Local, GoogleDrive, OneDrive };
 struct FileDetails {
   std::string fileName;
   std::size_t fileSize;
+  bool isFolder;
 };
 
 typedef std::map<std::string, FileDetails> FileDetailsByFileName;
