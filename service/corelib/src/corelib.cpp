@@ -173,7 +173,7 @@ void Core::initialize() {
 
   if (!synchronizer) {
     synchronizer = make_unique<Synchronizer>(
-        *loop, settings, [this, &configPath](const Settings &s) {
+        *loop, settings, [this, configPath](const Settings &s) {
           this->settings = s;
           SettingsProvider settingsProvider;
           settingsProvider.saveSettingsToJson(configPath, s);

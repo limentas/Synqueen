@@ -1,0 +1,17 @@
+info:
+  name: Stage cloud for folder
+  type: grpc
+  seq: 9
+
+grpc:
+  url: 127.0.0.1:50051
+  method: /synqueen.v1.FolderManagement/StageCloudForFolder
+  methodType: unary
+  protoFilePath: ../service.proto
+  message:
+    - title: message 1
+      message: |-
+        {
+          "localPath": "C:\\temp\\test-folder"
+        }
+  auth: inherit

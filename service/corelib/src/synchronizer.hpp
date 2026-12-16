@@ -33,14 +33,15 @@ public:
   virtual corral::Task<void> addFolder(std::filesystem::path path) override;
   virtual corral::Task<void> removeFolder(std::filesystem::path path) override;
 
-  virtual corral::Task<void>
-  connectCloud(cloud::CloudType type, std::filesystem::path cloudPath) override;
+  virtual corral::Task<void> connectCloud(cloud::CloudType type) override;
   virtual corral::Task<void> discardCloud() override;
   virtual corral::Task<ExistentSubfolders> checkCloudUsed() override;
   virtual corral::Task<bool>
-  tryDecryptCloud(utils::SecureString &&password) override;
+  tryUseExistentFolder(std::optional<utils::SecureString> password,
+                       std::filesystem::path cloudPath) override;
   virtual corral::Task<void>
-  setupCloudStructure(std::optional<utils::SecureString> password) override;
+  setupCloudFolder(std::optional<utils::SecureString> password,
+                   std::filesystem::path cloudPath) override;
   virtual corral::Task<void>
   stageCloudForFolder(std::filesystem::path path) override;
 
@@ -60,8 +61,7 @@ private:
   uv_async_t *createAsyncEvent(uv_loop_t &loop, uv_async_cb callback);
 
   synqueen::cloud::CloudDestinationConfigPtr
-  makeCloudDestinationConfig(cloud::CloudType type,
-                             std::filesystem::path cloudPath);
+  makeCloudDestinationConfig(cloud::CloudType type);
   corral::Task<void> tearDownTempCloud();
 
   FolderStruct &folderByPath(const std::filesystem::path &path);

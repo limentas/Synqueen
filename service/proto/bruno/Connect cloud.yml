@@ -1,0 +1,17 @@
+info:
+  name: Connect cloud
+  type: grpc
+  seq: 4
+
+grpc:
+  url: 127.0.0.1:50051
+  method: /synqueen.v1.FolderManagement/ConnectCloud
+  methodType: unary
+  protoFilePath: ../service.proto
+  message:
+    - title: message 1
+      message: |-
+        {
+          "cloudType": 1
+        }
+  auth: inherit

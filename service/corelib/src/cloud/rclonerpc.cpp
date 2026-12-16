@@ -67,6 +67,7 @@ corral::Task<void> RcloneRpc::shutdown() {
   co_await freeRclone();
   if (commandsThread.joinable())
     commandsThread.join();
+  commandFinishedAsync.reset();
   co_return;
 }
 
@@ -230,6 +231,7 @@ void RcloneRpc::runCommandsThread(std::stop_token stoken) {
     } else {
       // Command started => we need to check its status or wait for completion
       try {
+        std::this_thread::sleep_for(commandCheckInterval);
         auto result = checkCommandStatus(command->jobId.value());
         if (result.has_value()) {
           command->result = *result;

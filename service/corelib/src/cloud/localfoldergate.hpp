@@ -9,8 +9,7 @@ namespace synqueen::cloud {
 // Holds absolute folder path in CloudDestinationConfig::cloudPath
 class LocalFolderConfig : public CloudDestinationConfig {
 public:
-  LocalFolderConfig(std::string id, std::filesystem::path cloudPath)
-      : CloudDestinationConfig(std::move(id), std::move(cloudPath)) {}
+  LocalFolderConfig(std::string id) : CloudDestinationConfig(std::move(id)) {}
   virtual ~LocalFolderConfig() = default;
 
   virtual CloudGateType gateType() const override {

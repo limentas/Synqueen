@@ -1,0 +1,14 @@
+info:
+  name: Discard cloud
+  type: grpc
+  seq: 5
+
+grpc:
+  url: 127.0.0.1:50051
+  method: /synqueen.v1.FolderManagement/DiscardCloud
+  methodType: unary
+  protoFilePath: ../service.proto
+  message:
+    - title: message 1
+      message: "{ }"
+  auth: inherit

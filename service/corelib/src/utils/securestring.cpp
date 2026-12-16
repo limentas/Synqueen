@@ -16,6 +16,17 @@ SecureString::SecureString(const char *str) {
   std::memcpy(buf, str, sz);
 }
 
+SecureString::SecureString(const char *str, size_t length) {
+  if (str == nullptr) {
+    buf = nullptr;
+    sz = 0;
+    return;
+  }
+  sz = length;
+  buf = new char[sz];
+  std::memcpy(buf, str, sz);
+}
+
 SecureString::SecureString(const SecureString &other) {
   if (other.buf == nullptr) {
     buf = nullptr;

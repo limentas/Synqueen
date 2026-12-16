@@ -95,9 +95,9 @@ TEST_F(CloudDestinationTest, CtorDtor) {
             static Notifier notifier;
             return notifier;
           });
-      CloudDestination cd(mockGate,
-                          std::make_shared<LocalFolderConfig>("id", "path"),
-                          mockPatchStorage, n);
+      auto localFolderConfig = std::make_shared<LocalFolderConfig>("id");
+      localFolderConfig->cloudPath = "path";
+      CloudDestination cd(mockGate, localFolderConfig, mockPatchStorage, n);
       co_return corral::join;
     };
     co_return;
@@ -122,9 +122,9 @@ TEST_F(CloudDestinationTest, Synchronize) {
             return notifier;
           });
 
-      CloudDestination cd(mockGate,
-                          std::make_shared<LocalFolderConfig>("id", "test"),
-                          mockPatchStorage, n);
+      auto localFolderConfig = std::make_shared<LocalFolderConfig>("id");
+      localFolderConfig->cloudPath = "test";
+      CloudDestination cd(mockGate, localFolderConfig, mockPatchStorage, n);
 
       TestNotifiableWaiter waiter(*loop);
       EXPECT_CALL(mockGate, listFiles(_, true, false, _))

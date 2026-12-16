@@ -11,8 +11,7 @@ namespace synqueen::cloud {
 
 class RcloneFolderConfig : public CloudDestinationConfig {
 public:
-  RcloneFolderConfig(std::string id, std::filesystem::path cloudPath)
-      : CloudDestinationConfig(std::move(id), std::move(cloudPath)) {}
+  RcloneFolderConfig(std::string id) : CloudDestinationConfig(std::move(id)) {}
   virtual ~RcloneFolderConfig() = default;
 
   virtual CloudGateType gateType() const override {

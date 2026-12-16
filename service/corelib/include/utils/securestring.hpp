@@ -9,6 +9,7 @@ class SecureString {
 public:
   SecureString() = default;
   explicit SecureString(const char *str);
+  SecureString(const char *str, size_t length);
   SecureString(const SecureString &other);
   SecureString(SecureString &&other);
   SecureString(std::string &&str);

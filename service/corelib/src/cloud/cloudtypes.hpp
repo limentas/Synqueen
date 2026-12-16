@@ -15,8 +15,7 @@ using CloudDestinationConfigUPtr = std::unique_ptr<CloudDestinationConfig>;
 
 class CloudDestinationConfig {
 public:
-  CloudDestinationConfig(std::string id, std::filesystem::path cloudPath)
-      : id(std::move(id)), cloudPath(std::move(cloudPath)) {}
+  CloudDestinationConfig(std::string id) : id(std::move(id)) {}
   virtual ~CloudDestinationConfig() = default;
 
   virtual CloudGateType gateType() const = 0;

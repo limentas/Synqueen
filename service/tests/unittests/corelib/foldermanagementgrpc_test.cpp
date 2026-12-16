@@ -12,22 +12,22 @@ using namespace grpc;
 class MockUiGateProvider : public IUiGateProvider {
 public:
   MOCK_METHOD(ListFolders, listFolders, (), (const, override));
-  MOCK_METHOD(corral::Task<void>, addFolder, (std::filesystem::path path),
+  MOCK_METHOD(corral::Task<void>, addFolder, (std::filesystem::path),
               (override));
-  MOCK_METHOD(corral::Task<void>, removeFolder, (std::filesystem::path path),
+  MOCK_METHOD(corral::Task<void>, removeFolder, (std::filesystem::path),
               (override));
-  MOCK_METHOD(corral::Task<void>, connectCloud,
-              (cloud::CloudType type, std::filesystem::path cloudPath),
-              (override));
+  MOCK_METHOD(corral::Task<void>, connectCloud, (cloud::CloudType), (override));
   MOCK_METHOD(corral::Task<void>, discardCloud, (), (override));
   MOCK_METHOD(corral::Task<IUiGateProvider::ExistentSubfolders>, checkCloudUsed,
               (), (override));
-  MOCK_METHOD(corral::Task<bool>, tryDecryptCloud,
-              (utils::SecureString && password), (override));
-  MOCK_METHOD(corral::Task<void>, setupCloudStructure,
-              (std::optional<utils::SecureString>), (override));
-  MOCK_METHOD(corral::Task<void>, stageCloudForFolder,
-              (std::filesystem::path path), (override));
+  MOCK_METHOD(corral::Task<bool>, tryUseExistentFolder,
+              (std::optional<utils::SecureString>, std::filesystem::path),
+              (override));
+  MOCK_METHOD(corral::Task<void>, setupCloudFolder,
+              (std::optional<utils::SecureString>, std::filesystem::path),
+              (override));
+  MOCK_METHOD(corral::Task<void>, stageCloudForFolder, (std::filesystem::path),
+              (override));
 };
 
 TEST(FolderManagementGrpcTest, CtorDtor) {

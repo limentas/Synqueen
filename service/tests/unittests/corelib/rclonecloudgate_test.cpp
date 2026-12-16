@@ -44,7 +44,8 @@ TEST_F(RcloneCloudGateTest, AuthLocalFolderDestination) {
   corral::run(*loop, [&loop]() -> corral::Task<void> {
     ContinuationScheduler::initialize(*loop);
     RcloneCloudGate rcloneCloudGate(*loop);
-    RcloneFolderConfig config("id", StandardPaths::getTempPath());
+    RcloneFolderConfig config("id");
+    config.cloudPath = StandardPaths::getTempPath();
     config.cloudType = CloudType::Local;
     co_await rcloneCloudGate.connectCloud(config);
     co_await rcloneCloudGate.shutdown();
@@ -65,7 +66,7 @@ TEST_F(RcloneCloudGateTest, CreateFolder) {
   corral::run(*loop, [&loop]() -> corral::Task<void> {
     ContinuationScheduler::initialize(*loop);
     RcloneCloudGate rcloneCloudGate(*loop);
-    RcloneFolderConfig config("id", StandardPaths::getTempPath());
+    RcloneFolderConfig config("id");
     config.cloudType = CloudType::Local;
     config.cloudPath = fs::path("synqueen") / "id";
     auto cloudRootConfig = config.clone();
@@ -99,7 +100,7 @@ TEST_F(RcloneCloudGateTest, ListFiles) {
   corral::run(*loop, [&loop]() -> corral::Task<void> {
     ContinuationScheduler::initialize(*loop);
     RcloneCloudGate rcloneCloudGate(*loop);
-    RcloneFolderConfig config("id", StandardPaths::getTempPath());
+    RcloneFolderConfig config("id");
     config.cloudType = CloudType::Local;
     config.cloudPath = fs::path("synqueen") / "id";
     co_await rcloneCloudGate.connectCloud(config);
@@ -179,8 +180,7 @@ TEST_F(RcloneCloudGateTest, ListFiles) {
     EXPECT_TRUE(allWithPatch["test_folder2.patch"].isFolder);
 
     // Non-existent remote
-    RcloneFolderConfig nonExistentRemoteConfig("nonexistent",
-                                               StandardPaths::getTempPath());
+    RcloneFolderConfig nonExistentRemoteConfig("nonexistent");
     nonExistentRemoteConfig.cloudType = CloudType::Local;
     nonExistentRemoteConfig.cloudPath = fs::path("synqueen") / "nonexistent";
     EXPECT_THROW(
@@ -209,7 +209,7 @@ TEST_F(RcloneCloudGateTest, UploadFiles) {
   corral::run(*loop, [&loop]() -> corral::Task<void> {
     ContinuationScheduler::initialize(*loop);
     RcloneCloudGate rcloneCloudGate(*loop);
-    RcloneFolderConfig config("id", StandardPaths::getTempPath());
+    RcloneFolderConfig config("id");
     config.cloudType = CloudType::Local;
     config.cloudPath = fs::path("synqueen") / "id";
     co_await rcloneCloudGate.connectCloud(config);
@@ -257,8 +257,7 @@ TEST_F(RcloneCloudGateTest, UploadFiles) {
         SqException);
 
     // Try upload to non-existent remote
-    RcloneFolderConfig nonExistentRemoteConfig("non_existent_id",
-                                               StandardPaths::getTempPath());
+    RcloneFolderConfig nonExistentRemoteConfig("non_existent_id");
     nonExistentRemoteConfig.cloudType = CloudType::Local;
     nonExistentRemoteConfig.cloudPath =
         fs::path("synqueen") / "non_existent_id";
@@ -287,7 +286,7 @@ TEST_F(RcloneCloudGateTest, DownloadFiles) {
   corral::run(*loop, [&loop]() -> corral::Task<void> {
     ContinuationScheduler::initialize(*loop);
     RcloneCloudGate rcloneCloudGate(*loop);
-    RcloneFolderConfig config("id", StandardPaths::getTempPath());
+    RcloneFolderConfig config("id");
     config.cloudType = CloudType::Local;
     config.cloudPath = fs::path("synqueen") / "id";
     co_await rcloneCloudGate.connectCloud(config);
@@ -333,8 +332,7 @@ TEST_F(RcloneCloudGateTest, DownloadFiles) {
     // using a non-existent remote config
     EXPECT_THROW(
         {
-          RcloneFolderConfig invalidConfig("invalid_id",
-                                           StandardPaths::getTempPath());
+          RcloneFolderConfig invalidConfig("invalid_id");
           invalidConfig.cloudType = CloudType::Local;
           invalidConfig.cloudPath = fs::path("synqueen") / "invalid_id";
           co_await rcloneCloudGate.downloadFiles(invalidConfig, {"test.patch"},
@@ -344,7 +342,7 @@ TEST_F(RcloneCloudGateTest, DownloadFiles) {
     // cannot create destination folder
     EXPECT_THROW(
         {
-          RcloneFolderConfig validConfig("id", StandardPaths::getTempPath());
+          RcloneFolderConfig validConfig("id");
           validConfig.cloudType = CloudType::Local;
           validConfig.cloudPath = fs::path("synqueen") / "id";
           co_await rcloneCloudGate.downloadFiles(
@@ -370,7 +368,7 @@ TEST_F(RcloneCloudGateTest, CheckEncryption) {
   corral::run(*loop, [&loop]() -> corral::Task<void> {
     ContinuationScheduler::initialize(*loop);
     RcloneCloudGate rcloneCloudGate(*loop);
-    RcloneFolderConfig config("id", StandardPaths::getTempPath());
+    RcloneFolderConfig config("id");
     config.cloudType = CloudType::Local;
     config.cloudPath = fs::path("synqueen") / "id";
     config.useEncryption = true;
@@ -410,7 +408,7 @@ TEST_F(RcloneCloudGateTest, CheckEncryption) {
     EXPECT_EQ(readAll(downloadedFilePath), readAll(originFilePath));
 
     // Let's try to setup another remote pointed to the same folder
-    RcloneFolderConfig config2("id2", StandardPaths::getTempPath());
+    RcloneFolderConfig config2("id2");
     config2.cloudType = CloudType::Local;
     config2.cloudPath = fs::path("synqueen") / "id";
     config2.useEncryption = true;

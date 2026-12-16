@@ -156,10 +156,9 @@ corral::Task<void> Synchronizer::removeFolder(std::filesystem::path path) {
   co_return;
 }
 
-corral::Task<void> Synchronizer::connectCloud(CloudType type,
-                                              std::filesystem::path cloudPath) {
+corral::Task<void> Synchronizer::connectCloud(CloudType type) {
   co_await tearDownTempCloud();
-  tempCloudDestinationConfig = makeCloudDestinationConfig(type, cloudPath);
+  tempCloudDestinationConfig = makeCloudDestinationConfig(type);
   co_await cloudGate->connectCloud(*tempCloudDestinationConfig);
 }
 
@@ -188,13 +187,17 @@ Synchronizer::checkCloudUsed() {
 }
 
 corral::Task<bool>
-Synchronizer::tryDecryptCloud(utils::SecureString &&password) {
+Synchronizer::tryUseExistentFolder(std::optional<utils::SecureString> password,
+                                   std::filesystem::path cloudPath) {
   if (tempCloudDestinationConfig == nullptr) {
     throw SqException("No temporary cloud destination configured");
   }
   try {
-    co_await cloudGate->useExistentEncryption(*tempCloudDestinationConfig,
-                                              std::move(password));
+    tempCloudDestinationConfig->cloudPath = cloudPath;
+    if (password.has_value()) {
+      co_await cloudGate->useExistentEncryption(*tempCloudDestinationConfig,
+                                                std::move(password.value()));
+    }
   } catch (SqInvalidPassword &) {
     SPDLOG_ERROR("Invalid password provided for cloud decryption");
     co_return false;
@@ -203,11 +206,13 @@ Synchronizer::tryDecryptCloud(utils::SecureString &&password) {
 }
 
 corral::Task<void>
-Synchronizer::setupCloudStructure(std::optional<utils::SecureString> password) {
+Synchronizer::setupCloudFolder(std::optional<utils::SecureString> password,
+                               std::filesystem::path cloudPath) {
   if (tempCloudDestinationConfig == nullptr) {
     throw SqException("No temporary cloud destination configured");
   }
 
+  tempCloudDestinationConfig->cloudPath = cloudPath;
   co_await cloudGate->createFolder(*tempCloudDestinationConfig, password);
 }
 
@@ -292,14 +297,13 @@ uv_async_t *Synchronizer::createAsyncEvent(uv_loop_t &loop,
 }
 
 CloudDestinationConfigPtr
-Synchronizer::makeCloudDestinationConfig(CloudType type,
-                                         std::filesystem::path cloudPath) {
+Synchronizer::makeCloudDestinationConfig(CloudType type) {
   auto id = generateUUID();
   if (settings.useLocalCloud) {
     assert(type == CloudType::Local);
-    return std::make_shared<LocalFolderConfig>(id, cloudPath);
+    return std::make_shared<LocalFolderConfig>(id);
   }
-  auto config = std::make_shared<RcloneFolderConfig>(id, cloudPath);
+  auto config = std::make_shared<RcloneFolderConfig>(id);
   config->cloudType = type;
   return config;
 }

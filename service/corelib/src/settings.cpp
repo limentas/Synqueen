@@ -74,16 +74,6 @@ Settings SettingsProvider::loadSettingsFromJson(const fs::path &path) {
       if (folder.HasMember("cloudDestinations")) {
         auto cloudDestinations = folder["cloudDestinations"].GetArray();
         for (const auto &cloudDest : cloudDestinations) {
-          if (!cloudDest.HasMember("gateType")) {
-            SPDLOG_ERROR(
-                "Cloud destination missing 'gateType' field for folder "
-                "{}. Skipping this entry.",
-                folderSettings.path);
-            continue;
-          }
-          auto gateType =
-              static_cast<CloudGateType>(cloudDest["gateType"].GetInt());
-
           if (!cloudDest.HasMember("id")) {
             SPDLOG_ERROR("Cloud destination missing 'id' field for folder "
                          "{}. Skipping this entry.",
@@ -101,9 +91,18 @@ Settings SettingsProvider::loadSettingsFromJson(const fs::path &path) {
           }
           auto path = cloudDest["cloudPath"].GetString();
 
+          if (!cloudDest.HasMember("gateType")) {
+            SPDLOG_ERROR(
+                "Cloud destination missing 'gateType' field for folder "
+                "{}. Skipping this entry.",
+                folderSettings.path);
+            continue;
+          }
+          auto gateType = gateTypeFromString(cloudDest["gateType"].GetString());
           switch (gateType) {
           case CloudGateType::LocalFolder: {
-            auto c = std::make_shared<LocalFolderConfig>(id, fs::path(path));
+            auto c = std::make_shared<LocalFolderConfig>(id);
+            c->cloudPath = fs::path(path);
             folderSettings.cloudDestinations.push_back(c);
             break;
           }
@@ -124,7 +123,8 @@ Settings SettingsProvider::loadSettingsFromJson(const fs::path &path) {
               continue;
             }
             auto useEncryption = cloudDest["useEncryption"].GetBool();
-            auto c = std::make_shared<RcloneFolderConfig>(id, fs::path(path));
+            auto c = std::make_shared<RcloneFolderConfig>(id);
+            c->cloudPath = fs::path(path);
             c->cloudType = cloudTypeFromString(cloudType);
             c->useEncryption = useEncryption;
 
@@ -187,7 +187,8 @@ void SettingsProvider::saveSettingsToJson(const fs::path &path,
       auto pathStr = cloudDestPtr->cloudPath.string();
       writer.String(pathStr.c_str(), pathStr.length());
       writer.Key("gateType");
-      writer.Int(static_cast<int>(cloudDestPtr->gateType()));
+      auto gateTypeStr = gateTypeToString(cloudDestPtr->gateType());
+      writer.String(gateTypeStr.c_str(), gateTypeStr.length());
       if (cloudDestPtr->gateType() == CloudGateType::Rclone) {
         auto rclonePtr =
             std::static_pointer_cast<RcloneFolderConfig>(cloudDestPtr);
@@ -230,6 +231,28 @@ bool SettingsProvider::validateSchema(const Document &document,
   }
 
   return true;
+}
+
+std::string SettingsProvider::gateTypeToString(CloudGateType cloudType) {
+  switch (cloudType) {
+  case CloudGateType::LocalFolder:
+    return "LocalFolder";
+  case CloudGateType::Rclone:
+    return "Rclone";
+  default:
+    throw SqException("Unsupported cloud gate type");
+  }
+}
+
+CloudGateType
+SettingsProvider::gateTypeFromString(const std::string &cloudTypeStr) {
+  if (cloudTypeStr == "LocalFolder") {
+    return CloudGateType::LocalFolder;
+  } else if (cloudTypeStr == "Rclone") {
+    return CloudGateType::Rclone;
+  } else {
+    throw SqException("Unsupported cloud gate type string");
+  }
 }
 
 std::string SettingsProvider::cloudTypeToString(CloudType cloudType) {

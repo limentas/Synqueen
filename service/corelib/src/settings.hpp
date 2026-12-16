@@ -35,8 +35,12 @@ private:
   Settings createDefaultSettingsFile(const std::filesystem::path &path);
   bool validateSchema(const rapidjson::Document &document,
                       std::string &errorMessage);
-  std::string cloudTypeToString(cloud::CloudType cloudType);
-  cloud::CloudType cloudTypeFromString(const std::string &cloudTypeStr);
+
+  static std::string gateTypeToString(cloud::CloudGateType cloudType);
+  static cloud::CloudGateType
+  gateTypeFromString(const std::string &cloudTypeStr);
+  static std::string cloudTypeToString(cloud::CloudType cloudType);
+  static cloud::CloudType cloudTypeFromString(const std::string &cloudTypeStr);
 
 private:
   static const std::string jsonSchema;

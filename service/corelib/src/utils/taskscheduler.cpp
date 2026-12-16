@@ -47,15 +47,13 @@ void AsyncTaskScheduler::runInEventLoopAsync(
   uv_async_t *async = new uv_async_t;
   struct AsyncData {
     std::function<corral::Task<void>()> task;
-    corral::Nursery *nursery;
+    corral::Nursery &nursery;
   };
-  AsyncData *data = new AsyncData{task};
-  nursery.start(corral::openNursery, std::ref(data->nursery));
-  async->data = data;
+  async->data = new AsyncData{task, this->nursery};
 
   auto res = uv_async_init(&loop, async, [](uv_async_t *handle) {
     auto context = static_cast<AsyncData *>(handle->data);
-    context->nursery->start([context, handle]() -> corral::Task<void> {
+    context->nursery.start([context, handle]() -> corral::Task<void> {
       SQ_DEFER(delete context);
       SQ_DEFER(uv_close(reinterpret_cast<uv_handle_t *>(handle),
                         [](uv_handle_t *h) { delete h; }));
@@ -74,7 +72,6 @@ void AsyncTaskScheduler::runInEventLoopAsync(
     delete async;
     return;
   }
-  async->data = new std::function<corral::Task<void>()>(task);
   res = uv_async_send(async);
   if (res != 0) {
     SPDLOG_ERROR("runInEventLoopAsyncPrivate: Failed to send uv_async_t: {}",

@@ -64,8 +64,8 @@ TEST_F(SynchronizerTest, AddFolder) {
           });
       co_await synchronizer.addFolder(repoPath);
 
-      co_await synchronizer.connectCloud(CloudType::Local, cloudPath);
-      co_await synchronizer.setupCloudStructure(std::nullopt);
+      co_await synchronizer.connectCloud(CloudType::Local);
+      co_await synchronizer.setupCloudFolder(std::nullopt, cloudPath);
       co_await synchronizer.stageCloudForFolder(repoPath);
 
       auto folders = synchronizer.listFolders();
@@ -140,8 +140,8 @@ TEST_F(SynchronizerTest, PatchUploadAndDownload) {
           });
       co_await synchronizer.addFolder(repoPath1);
 
-      co_await synchronizer.connectCloud(CloudType::Local, cloudPath);
-      co_await synchronizer.setupCloudStructure(std::nullopt);
+      co_await synchronizer.connectCloud(CloudType::Local);
+      co_await synchronizer.setupCloudFolder(std::nullopt, cloudPath);
       co_await synchronizer.stageCloudForFolder(repoPath1);
 
       // Create a new file in the repo to trigger the upload
@@ -165,7 +165,8 @@ TEST_F(SynchronizerTest, PatchUploadAndDownload) {
       // Now let's create another repo and point to the same local cloud path
       co_await synchronizer.addFolder(repoPath2);
 
-      co_await synchronizer.connectCloud(CloudType::Local, cloudPath);
+      co_await synchronizer.connectCloud(CloudType::Local);
+      co_await synchronizer.tryUseExistentFolder(std::nullopt, cloudPath);
       co_await synchronizer.stageCloudForFolder(repoPath2);
 
       synchronizer.checkAllRemotes();
@@ -230,17 +231,19 @@ TEST_F(SynchronizerTest, TwoFoldersViaTwoClouds) {
           });
       co_await synchronizer.addFolder(repoPath1);
 
-      co_await synchronizer.connectCloud(CloudType::Local, cloudPath1);
-      co_await synchronizer.setupCloudStructure(std::nullopt);
+      co_await synchronizer.connectCloud(CloudType::Local);
+      co_await synchronizer.setupCloudFolder(std::nullopt, cloudPath1);
       co_await synchronizer.stageCloudForFolder(repoPath1);
-      co_await synchronizer.connectCloud(CloudType::Local, cloudPath2);
-      co_await synchronizer.setupCloudStructure(std::nullopt);
+      co_await synchronizer.connectCloud(CloudType::Local);
+      co_await synchronizer.setupCloudFolder(std::nullopt, cloudPath2);
       co_await synchronizer.stageCloudForFolder(repoPath1);
 
       co_await synchronizer.addFolder(repoPath2);
-      co_await synchronizer.connectCloud(CloudType::Local, cloudPath1);
+      co_await synchronizer.connectCloud(CloudType::Local);
+      co_await synchronizer.tryUseExistentFolder(std::nullopt, cloudPath1);
       co_await synchronizer.stageCloudForFolder(repoPath2);
-      co_await synchronizer.connectCloud(CloudType::Local, cloudPath2);
+      co_await synchronizer.connectCloud(CloudType::Local);
+      co_await synchronizer.tryUseExistentFolder(std::nullopt, cloudPath2);
       co_await synchronizer.stageCloudForFolder(repoPath2);
 
       synchronizer.checkAllLocal();
@@ -306,13 +309,14 @@ TEST_F(SynchronizerTest, SimultaneousChangesNoConflict) {
 
       co_await synchronizer.addFolder(repoPath1);
 
-      co_await synchronizer.connectCloud(CloudType::Local, cloudPath);
-      co_await synchronizer.setupCloudStructure(std::nullopt);
+      co_await synchronizer.connectCloud(CloudType::Local);
+      co_await synchronizer.setupCloudFolder(std::nullopt, cloudPath);
       co_await synchronizer.stageCloudForFolder(repoPath1);
 
       co_await synchronizer.addFolder(repoPath2);
 
-      co_await synchronizer.connectCloud(CloudType::Local, cloudPath);
+      co_await synchronizer.connectCloud(CloudType::Local);
+      co_await synchronizer.tryUseExistentFolder(std::nullopt, cloudPath);
       co_await synchronizer.stageCloudForFolder(repoPath2);
 
       // Create a new file in each repo copy
@@ -387,12 +391,12 @@ TEST_P(SynchronizerRcloneTest, RcloneBackend) {
 
       co_await synchronizer.addFolder(repoPath1);
 
-      co_await synchronizer.connectCloud(
-          CloudType::Local, cloudPath.lexically_relative(cloudRoot));
+      co_await synchronizer.connectCloud(CloudType::Local);
       const auto password = "password";
-      co_await synchronizer.setupCloudStructure(
+      co_await synchronizer.setupCloudFolder(
           param.encrypted ? std::optional(SecureString(password))
-                          : std::nullopt);
+                          : std::nullopt,
+          cloudPath.lexically_relative(cloudRoot));
       co_await synchronizer.stageCloudForFolder(repoPath1);
 
       // Create a new file in the repo to trigger the upload
@@ -419,13 +423,13 @@ TEST_P(SynchronizerRcloneTest, RcloneBackend) {
       // Now let's create another repo and point to the same local cloud path
       co_await synchronizer.addFolder(repoPath2);
 
-      co_await synchronizer.connectCloud(
-          CloudType::Local, cloudPath.lexically_relative(cloudRoot));
-      if (param.encrypted) {
-        auto success =
-            co_await synchronizer.tryDecryptCloud(SecureString(password));
-        EXPECT_TRUE(success);
-      }
+      co_await synchronizer.connectCloud(CloudType::Local);
+      auto success = co_await synchronizer.tryUseExistentFolder(
+          param.encrypted ? std::optional(SecureString(password))
+                          : std::nullopt,
+          cloudPath.lexically_relative(cloudRoot));
+      EXPECT_TRUE(success);
+
       co_await synchronizer.stageCloudForFolder(repoPath2);
 
       synchronizer.checkAllRemotes();

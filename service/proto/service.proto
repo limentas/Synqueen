@@ -13,6 +13,25 @@ service FolderManagement {
 
   // Remove the folder from synchronization
   rpc RemoveFolder(RemoveFolderRequest) returns (google.protobuf.Empty) {}
+
+  // Connect and authenticate with the cloud service and make a temporary connection that will be discarded or
+  // staged depending on the future actions
+  rpc ConnectCloud(ConnectCloudRequest) returns (google.protobuf.Empty) {}
+
+  // Discard the temporary cloud connection without making any changes
+  rpc DiscardCloud(google.protobuf.Empty) returns (google.protobuf.Empty) {}
+
+  // Check if the cloud service is currently being used
+  rpc CheckCloudUsed(google.protobuf.Empty) returns (CheckCloudUsedResponse) {}
+
+  // Attempt to use an existent folder in the cloud service with the provided credentials
+  rpc TryUseExistentFolder(TryUseExistentFolderRequest) returns (TryUseExistentFolderResponse) {}
+
+  // Setup the cloud folder and encryption with the provided secret
+  rpc SetupCloudFolder(SetupCloudFolderRequest) returns (google.protobuf.Empty) {}
+
+  // Stage the temporary cloud connection for the specified folder
+  rpc StageCloudForFolder(StageCloudRequest) returns (google.protobuf.Empty) {}
 }
 
 message ListFoldersResponse {
@@ -21,6 +40,20 @@ message ListFoldersResponse {
 
 message Folder {
     string path = 1;
+    repeated CloudDestination cloudDestinations = 2;
+}
+
+enum CloudType {
+  CLOUD_TYPE_LOCAL = 0;
+  CLOUD_TYPE_GOOGLE_DRIVE = 1;
+  CLOUD_TYPE_ONEDRIVE = 2;
+}
+
+message CloudDestination {
+    string id = 1;
+    string cloudPath = 2;
+    CloudType cloudType = 3;
+    bool useEncryption = 4;
 }
 
 message AddFolderRequest {
@@ -29,4 +62,35 @@ message AddFolderRequest {
 
 message RemoveFolderRequest {
     string path = 1;
+}
+
+message ConnectCloudRequest {
+    CloudType cloudType = 1;
+}
+
+message CheckCloudUsedResponse {
+    repeated UsedFolder folders = 1;
+}
+
+message UsedFolder {
+    string path = 1;
+    bool isEncrypted = 2;
+}
+
+message TryUseExistentFolderRequest {
+    bytes secret = 1;
+    string cloudSubpath = 2;
+}
+
+message TryUseExistentFolderResponse {
+    bool success = 1;
+}
+
+message SetupCloudFolderRequest {
+    bytes secret = 1;
+    string cloudSubpath = 2;
+}
+
+message StageCloudRequest {
+    string localPath = 1;
 }

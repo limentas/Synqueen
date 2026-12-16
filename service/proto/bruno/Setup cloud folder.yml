@@ -1,0 +1,18 @@
+info:
+  name: Setup cloud folder
+  type: grpc
+  seq: 8
+
+grpc:
+  url: 127.0.0.1:50051
+  method: /synqueen.v1.FolderManagement/SetupCloudFolder
+  methodType: unary
+  protoFilePath: ../service.proto
+  message:
+    - title: message 1
+      message: |-
+        {
+          "secret": "password",
+          "cloudSubpath": "test-path"
+        }
+  auth: inherit

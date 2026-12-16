@@ -29,8 +29,7 @@ public:
   // will be discarded or staged depending on further actions
   // Discards previously established cloud connection if there is an unstaged
   // one
-  virtual corral::Task<void> connectCloud(cloud::CloudType type,
-                                          std::filesystem::path cloudPath) = 0;
+  virtual corral::Task<void> connectCloud(cloud::CloudType type) = 0;
 
   // Discards the temporary cloud connection for the current configuration
   virtual corral::Task<void> discardCloud() = 0;
@@ -47,17 +46,19 @@ public:
   // connection via connectCloud()
   virtual corral::Task<ExistentSubfolders> checkCloudUsed() = 0;
 
-  // Attempts to decrypt the cloud configuration using the provided password
-  // Works with the previously established temporary cloud connection via
-  // connectCloud()
+  // Attempts to use an existent folder in the cloud configuration using the
+  // provided password. Works with the previously established temporary cloud
+  // connection via connectCloud()
   virtual corral::Task<bool>
-  tryDecryptCloud(utils::SecureString &&password) = 0;
+  tryUseExistentFolder(std::optional<utils::SecureString> password,
+                       std::filesystem::path cloudPath) = 0;
 
-  // Sets up the necessary structure in the cloud for the given configuration
-  // Works with the previously established temporary cloud connection via
-  // connectCloud()
+  // Sets up the necessary structure in the cloud folder for the given
+  // configuration. Works with the previously established temporary cloud
+  // connection via connectCloud()
   virtual corral::Task<void>
-  setupCloudStructure(std::optional<utils::SecureString> password) = 0;
+  setupCloudFolder(std::optional<utils::SecureString> password,
+                   std::filesystem::path cloudPath) = 0;
 
   // Stages the cloud configuration for the specified folder, making it ready
   // for synchronization. Works with the previously established temporary cloud

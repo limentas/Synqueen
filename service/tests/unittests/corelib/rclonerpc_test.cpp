@@ -49,6 +49,7 @@ TEST_F(RcloneRpcTest, RunCommand) {
   auto loop = LoopPtr(l, deleteLoop);
   corral::run(*loop, [&loop]() -> corral::Task<void> {
     RcloneRpc rcloneRpc(*loop);
+    rcloneRpc.setCommandCheckInterval(std::chrono::milliseconds(1));
     ContinuationScheduler::initialize(*loop);
     // These samples are taken from
     // https://github.com/rclone/rclone/blob/master/librclone/ctest/ctest.c

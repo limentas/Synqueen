@@ -1,0 +1,18 @@
+info:
+  name: Try use existent cloud folder
+  type: grpc
+  seq: 7
+
+grpc:
+  url: 127.0.0.1:50051
+  method: /synqueen.v1.FolderManagement/TryUseExistentFolder
+  methodType: unary
+  protoFilePath: ../service.proto
+  message:
+    - title: message 1
+      message: |-
+        {
+          "secret": "password123",
+          "cloudSubpath": "test-path"
+        }
+  auth: inherit

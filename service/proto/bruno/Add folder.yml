@@ -5,7 +5,7 @@ info:
 
 grpc:
   url: 127.0.0.1:50051
-  method: /synqueen.FolderManagement/AddFolder
+  method: /synqueen.v1.FolderManagement/AddFolder
   methodType: unary
   protoFilePath: ../service.proto
   message:

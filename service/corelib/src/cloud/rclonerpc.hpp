@@ -34,6 +34,12 @@ public:
   corral::Task<CommandResult> runCommand(const char *method,
                                          json::Document &&input);
 
+  // For testing purposes only
+  void
+  setCommandCheckInterval(std::chrono::duration<int, std::milli> interval) {
+    commandCheckInterval = interval;
+  }
+
 private:
   void resolveFunction(const char *name, void **symbol);
 
@@ -86,6 +92,9 @@ private:
   AsyncPtr commandFinishedAsync;
 
   std::jthread commandsThread;
+
+  std::chrono::duration<int, std::milli> commandCheckInterval =
+      std::chrono::milliseconds(50);
 };
 
 } // namespace synqueen::cloud
